@@ -1,0 +1,47 @@
+server:
+  port: 17555
+
+spring:
+  config:
+    import: "optional:file:.env[.properties]"
+  data:
+    redis:
+      host: localhost
+      port: 25555
+      username: ${DB_UNAME}
+      password: ${DB_PASSWORD}
+
+youtrade:
+  payment:
+    redis:
+      stream:
+        name: youtrade-payment
+
+    heleket:
+      base-url: ${HELEKET_BASE_URL:https://api.heleket.hk/v1}
+      callback-base-url: ${HELEKET_CALLBACK_URL:https://youtradecs.xyz/webhook/heleket}
+      api-key: ${HELEKET_SHARED_API_KEY:}
+
+    trybit:
+      base-url: ${TRYBIT_BASE_URL:https://api.trybit.com/v2}
+      poll-enabled: ${TRYBIT_POLL_ENABLED:true}
+      poll-interval-ms: ${TRYBIT_POLL_INTERVAL_MS:60000}
+      poll-lookback-days: ${TRYBIT_POLL_LOOKBACK_DAYS:2}
+
+    lis-tm:
+      heleket:
+        merchant-id: ${HELEKET_UUID:}
+        api-key: ${HELEKET_API:}
+      trybit:
+        shop-id: ${TRYBIT_SHOP_ID:}
+        api-key: ${TRYBIT_API_KEY:}
+        secret-key: ${TRYBIT_SECRET_KEY:}
+
+    twister-pay:
+      heleket:
+        merchant-id: ${TWISTER_PAY_HELEKET_UUID:}
+        api-key: ${TWISTER_PAY_HELEKET_API:}
+      trybit:
+        shop-id: ${TWISTER_PAY_TRYBIT_SHOP_ID:}
+        api-key: ${TWISTER_PAY_TRYBIT_API_KEY:}
+        secret-key: ${TWISTER_PAY_TRYBIT_SECRET_KEY:}

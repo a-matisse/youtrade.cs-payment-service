@@ -1,5 +1,6 @@
 package cs.youtrade.payment.trybit;
 
+import cs.youtrade.payment.config.TrybitCredentials;
 import cs.youtrade.payment.util.trybit.TrybitCommunicationEndpoint;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -26,12 +27,13 @@ class TrybitLiveApiTest {
         String apiKey = setting(settings, "TRYBIT_API_KEY");
         String shopId = setting(settings, "TRYBIT_SHOP_ID");
         String orderId = "trybit-check-" + UUID.randomUUID();
-        var endpoint = new TrybitCommunicationEndpoint("https://api.trybit.com/v2", apiKey, shopId);
+        var endpoint = new TrybitCommunicationEndpoint("https://api.trybit.com/v2");
+        var credentials = new TrybitCredentials(shopId, apiKey, null);
         try {
-            var created = endpoint.createPayment(orderId, new BigDecimal("1.00"));
+            var created = endpoint.createPayment(credentials, orderId, new BigDecimal("1.00"));
             assertNotNull(created.uuid());
             assertNotNull(created.link());
-            var retrieved = endpoint.getInvoice(created.uuid());
+            var retrieved = endpoint.getInvoice(credentials, created.uuid());
             assertEquals(orderId, retrieved.orderId());
             assertEquals("created", retrieved.status());
             assertNotNull(retrieved.amountUsd());

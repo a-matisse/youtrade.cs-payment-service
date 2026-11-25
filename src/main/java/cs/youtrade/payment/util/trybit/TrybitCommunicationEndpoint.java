@@ -2,6 +2,7 @@ package cs.youtrade.payment.util.trybit;
 
 import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
+import cs.youtrade.payment.config.TrybitCredentials;
 import cs.youtrade.payment.util.communication.HttpMethod;
 import cs.youtrade.payment.util.communication.RestAnswer;
 import cs.youtrade.payment.util.communication.YtSyncRestClient;
@@ -26,18 +27,12 @@ import java.util.Map;
 
 @Component
 public class TrybitCommunicationEndpoint {
-    private final String apiKey;
-    private final String shopId;
     private final CloseableHttpClient httpClient;
     private final YtSyncRestClient client;
 
     public TrybitCommunicationEndpoint(
-            @Value("${youtrade.payment.trybit.base-url}") String baseUrl,
-            @Value("${youtrade.payment.trybit.api}") String apiKey,
-            @Value("${youtrade.payment.trybit.shop-id}") String shopId
+            @Value("${youtrade.payment.trybit.base-url}") String baseUrl
     ) {
-        this.apiKey = apiKey;
-        this.shopId = shopId;
         this.httpClient = HttpClients.custom()
                 .disableAutomaticRetries()
                 .setDefaultRequestConfig(RequestConfig.custom()
@@ -48,15 +43,15 @@ public class TrybitCommunicationEndpoint {
         this.client = new YtSyncRestClient(baseUrl, httpClient);
     }
 
-    public TrybitInvoice createPayment(String id, BigDecimal amount) {
-        return request("/invoice/create", Map.of(
-                "shop_id", shopId, "amount", amount, "currency", "USD", "order_id", id,
+    public TrybitInvoice createPayment(TrybitCredentials credentials, String id, BigDecimal amount) {
+        return request(credentials, "/invoice/create", Map.of(
+                "shop_id", credentials.shopId(), "amount", amount, "currency", "USD", "order_id", id,
                 "add_fields", Map.of("time_to_pay", Map.of("hours", 1, "minutes", 0))
         ), new TypeToken<TrybitApiResponse<TrybitInvoice>>() {});
     }
 
-    public TrybitInvoice getInvoice(String invoiceId) {
-        List<TrybitInvoice> invoices = request("/invoice/merchant/info", Map.of("uuids", List.of(invoiceId)),
+    public TrybitInvoice getInvoice(TrybitCredentials credentials, String invoiceId) {
+        List<TrybitInvoice> invoices = request(credentials, "/invoice/merchant/info", Map.of("uuids", List.of(invoiceId)),
                 new TypeToken<TrybitApiResponse<List<TrybitInvoice>>>() {});
         if (invoices.size() != 1 || invoices.getFirst() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "TryBit invoice not found");
@@ -64,26 +59,19 @@ public class TrybitCommunicationEndpoint {
         return invoices.getFirst();
     }
 
-    public boolean isConfigured() {
-        return !apiKey.isBlank() && !shopId.isBlank();
-    }
-
-    public List<TrybitInvoice> listInvoices(LocalDate start, LocalDate end, int offset, int limit) {
+    public List<TrybitInvoice> listInvoices(TrybitCredentials credentials, LocalDate start, LocalDate end, int offset, int limit) {
         var format = DateTimeFormatter.ofPattern("dd.MM.uuuu");
-        return request("/invoice/merchant/list", Map.of(
+        return request(credentials, "/invoice/merchant/list", Map.of(
                 "start", start.format(format), "end", end.format(format),
                 "offset", offset, "limit", limit
         ), new TypeToken<TrybitApiResponse<List<TrybitInvoice>>>() {});
     }
 
-    private <T> T request(String path, Object body, TypeToken<TrybitApiResponse<T>> type) {
-        if (apiKey.isBlank() || shopId.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "TryBit credentials are not configured");
-        }
+    private <T> T request(TrybitCredentials credentials, String path, Object body, TypeToken<TrybitApiResponse<T>> type) {
         RestAnswer<TrybitApiResponse<T>> answer;
         try {
             answer = client.fetchFromApi(HttpMethod.POST, path,
-                    Map.of("Authorization", "Token " + apiKey), body, type);
+                    Map.of("Authorization", "Token " + credentials.apiKey()), body, type);
         } catch (JsonParseException e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Invalid TryBit response");
         }

@@ -6,6 +6,7 @@ import cs.youtrade.payment.util.gson.GsonConfig;
 import org.apache.hc.client5.http.classic.methods.*;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.apache.hc.core5.net.URIBuilder;
 
@@ -89,9 +90,10 @@ public class YtHttpRequestBuilder {
     }
 
     private void addJsonBody(ClassicHttpRequest request, Object body) {
-        if (body != null) {
-            String jsonBody = gson.toJson(body);
-            request.setEntity(new StringEntity(jsonBody, ContentType.APPLICATION_JSON));
+        if (body instanceof HttpEntity entity) {
+            request.setEntity(entity);
+        } else if (body != null) {
+            request.setEntity(new StringEntity(gson.toJson(body), ContentType.APPLICATION_JSON));
         }
     }
 

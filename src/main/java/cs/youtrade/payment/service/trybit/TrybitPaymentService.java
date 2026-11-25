@@ -1,6 +1,8 @@
 package cs.youtrade.payment.service.trybit;
 
 import com.google.gson.Gson;
+import cs.youtrade.payment.config.PaymentProjects;
+import cs.youtrade.payment.config.TrybitCredentials;
 import cs.youtrade.payment.controller.PaymentStatus;
 import cs.youtrade.payment.controller.TopUpType;
 import cs.youtrade.payment.controller.dto.UserPaymentCreateDto;
@@ -51,27 +53,26 @@ public class TrybitPaymentService {
     private final TrybitCommunicationEndpoint endpoint;
     private final RedisTemplate<String, String> redisTemplate;
     private final String redisStreamName;
-    private final String secret;
+    private final PaymentProjects projects;
     private final ConcurrentMap<String, Instant> publishedCancellations = new ConcurrentHashMap<>();
 
     public TrybitPaymentService(
             TrybitCommunicationEndpoint endpoint,
             RedisTemplate<String, String> redisTemplate,
             @Value("${youtrade.payment.redis.stream.name}") String redisStreamName,
-            @Value("${youtrade.payment.trybit.secret}") String secret
+            PaymentProjects projects
     ) {
         this.endpoint = endpoint;
         this.redisTemplate = redisTemplate;
         this.redisStreamName = redisStreamName;
-        this.secret = secret;
+        this.projects = projects;
     }
 
-    public UserPaymentCreateDto createPayment(String id, BigDecimal amount) {
+    public UserPaymentCreateDto createPayment(String project, String id, BigDecimal amount) {
         if (id == null || id.isBlank() || amount == null || amount.signum() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A non-empty id and positive amount are required");
         }
-        requireSecret();
-        var invoice = endpoint.createPayment(id, amount);
+        var invoice = endpoint.createPayment(projects.trybit(project), id, amount);
         if (invoice.link() == null || invoice.link().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "TryBit did not return a payment link");
         }
@@ -79,29 +80,38 @@ public class TrybitPaymentService {
                 .id(id).amount(amount).type(TopUpType.TRYBIT).url(invoice.link()).build();
     }
 
-    public NotificationResult proceed(TrybitNotificationDto notification) {
-        validateNotification(notification);
+    public NotificationResult proceed(String project, TrybitNotificationDto notification) {
+        String name = project == null ? identifyProject(notification.token()) : project;
+        var credentials = projects.trybit(name);
+        validateNotification(notification, credentials.secretKey());
         if (isEmptyOrderId(notification.orderId())) {
             log.info("Ignoring TryBit notification: order_id is empty");
             return NotificationResult.EMPTY_ORDER_ID;
         }
-        var invoice = loadVerifiedInvoice(notification);
-        processInvoice(invoice, InvoiceProcessingMode.ALL_STATUSES);
+        var invoice = loadVerifiedInvoice(notification, credentials);
+        processInvoice(name, invoice, InvoiceProcessingMode.ALL_STATUSES);
         return NotificationResult.PROCESSED;
     }
 
+    private String identifyProject(String token) {
+        return projects.names().stream()
+                .filter(projects::hasTrybit)
+                .filter(name -> validateSignature(token, projects.trybit(name).secretKey()))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid TryBit signature"));
+    }
+
     /** Shared processing path for invoices returned by authenticated TryBit API calls. */
-    public void processInvoice(TrybitInvoice invoice, InvoiceProcessingMode mode) {
+    public void processInvoice(String project, TrybitInvoice invoice, InvoiceProcessingMode mode) {
         if (!shouldProcessInvoice(invoice, mode)) {
             return;
         }
         validateInvoice(invoice);
         PaymentStatus status = decidePaymentStatus(invoice.status());
-        publishInvoice(invoice, status);
+        publishInvoice(project, invoice, status);
     }
 
-    private void validateNotification(TrybitNotificationDto notification) {
-        requireSecret();
+    private void validateNotification(TrybitNotificationDto notification, String secret) {
         if (!validateSignature(notification.token(), secret)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid TryBit signature");
         }
@@ -111,12 +121,12 @@ public class TrybitPaymentService {
         }
     }
 
-    private TrybitInvoice loadVerifiedInvoice(TrybitNotificationDto notification) {
+    private TrybitInvoice loadVerifiedInvoice(TrybitNotificationDto notification, TrybitCredentials credentials) {
         // The JWT does not guarantee that the remaining POSTBACK fields are signed.
         // Retrieve authoritative order, amount and status with our own API credentials.
         String uuid = notification.invoiceId().startsWith("INV-")
                 ? notification.invoiceId() : "INV-" + notification.invoiceId();
-        var invoice = endpoint.getInvoice(uuid);
+        var invoice = endpoint.getInvoice(credentials, uuid);
         if (!uuid.equals(invoice.uuid()) || !notification.orderId().equals(invoice.orderId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "TryBit invoice does not match the order");
         }
@@ -148,30 +158,31 @@ public class TrybitPaymentService {
         return status;
     }
 
-    private void publishInvoice(TrybitInvoice invoice, PaymentStatus status) {
+    private void publishInvoice(String project, TrybitInvoice invoice, PaymentStatus status) {
         if (status == PaymentStatus.CANCELLED) {
-            publishCancellation(invoice);
+            publishCancellation(project, invoice);
         } else {
-            publishEvent(invoice, status);
+            publishEvent(project, invoice, status);
         }
     }
 
-    private void publishCancellation(TrybitInvoice invoice) {
+    private void publishCancellation(String project, TrybitInvoice invoice) {
         // The cache only deduplicates cancellation events in this process. The Redis
         // consumer must remain idempotent across restarts and service instances.
         Instant now = Instant.now();
         Instant cutoff = now.minus(Duration.ofDays(3));
         publishedCancellations.entrySet().removeIf(entry -> entry.getValue().isBefore(cutoff));
-        publishedCancellations.computeIfAbsent(invoice.uuid(), uuid -> {
-            publishEvent(invoice, PaymentStatus.CANCELLED);
-            log.info("Published TryBit cancellation for invoice {}", uuid);
+        publishedCancellations.computeIfAbsent(project + ":" + invoice.uuid(), key -> {
+            publishEvent(project, invoice, PaymentStatus.CANCELLED);
+            log.info("Published TryBit cancellation for project {} and invoice {}", project, invoice.uuid());
             return now;
         });
     }
 
-    private void publishEvent(TrybitInvoice invoice, PaymentStatus status) {
+    private void publishEvent(String project, TrybitInvoice invoice, PaymentStatus status) {
         var event = UserPaymentProcedureDto.builder()
-                .id(invoice.orderId()).amount(invoice.amountUsd()).type(TopUpType.TRYBIT).status(status).build();
+                .project(project).id(invoice.orderId()).amount(invoice.amountUsd())
+                .type(TopUpType.TRYBIT).status(status).build();
         MapRecord<String, String, String> record = MapRecord.create(redisStreamName,
                 Map.of("payload", GSON.toJson(event)));
         if (redisTemplate.opsForStream().add(record) == null) {
@@ -184,9 +195,4 @@ public class TrybitPaymentService {
                 || "null".equalsIgnoreCase(orderId.strip());
     }
 
-    private void requireSecret() {
-        if (secret.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "TryBit secret key is not configured");
-        }
-    }
 }

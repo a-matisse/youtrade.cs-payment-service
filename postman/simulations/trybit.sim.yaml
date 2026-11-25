@@ -6,3 +6,8 @@ mocks:
     origin:
       - api.trybit.com
     path: postman/mocks/trybit/config.yaml
+  - name: heleket
+    routeKey: heleket
+    origin:
+      - api.heleket.hk
+    path: postman/mocks/heleket/config.yaml

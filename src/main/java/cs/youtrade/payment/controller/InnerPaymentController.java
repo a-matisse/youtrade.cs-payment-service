@@ -1,38 +1,49 @@
 package cs.youtrade.payment.controller;
 
+import cs.youtrade.payment.config.PaymentProjects;
 import cs.youtrade.payment.controller.dto.UserPaymentCreateDto;
 import cs.youtrade.payment.util.heleket.HeleketCommunicationEndpoint;
 import cs.youtrade.payment.service.trybit.TrybitPaymentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @RequiredArgsConstructor
 @RestController
-@RequestMapping("/payment/create")
+@RequestMapping("/payment")
 public class InnerPaymentController {
     private final HeleketCommunicationEndpoint endpoint;
     private final TrybitPaymentService trybitPaymentService;
+    private final PaymentProjects projects;
 
-    @PostMapping("/trybit")
-    public ResponseEntity<UserPaymentCreateDto> createTrybitPayment(
-            @RequestParam String id,
-            @RequestParam BigDecimal amount
-    ) {
-        return ResponseEntity.ok(trybitPaymentService.createPayment(id, amount));
+    @GetMapping("/methods")
+    public List<TopUpType> methods(@RequestParam("project") String project) {
+        return projects.methods(project);
     }
 
-    @PostMapping("/heleket")
+    @PostMapping("/create/trybit")
+    public ResponseEntity<UserPaymentCreateDto> createTrybitPayment(
+            @RequestParam String id,
+            @RequestParam BigDecimal amount,
+            @RequestParam("project") String project
+    ) {
+        return ResponseEntity.ok(trybitPaymentService.createPayment(project, id, amount));
+    }
+
+    @PostMapping("/create/heleket")
     public ResponseEntity<?> createHeleketPayment(
             @RequestParam String id,
-            @RequestParam BigDecimal amount
+            @RequestParam BigDecimal amount,
+            @RequestParam("project") String project
     ) {
-        var ans = endpoint.createPayment(id, amount);
+        var ans = endpoint.createPayment(project, id, amount);
         if (ans.getStatus() >= 300)
             return ResponseEntity
                     .badRequest()

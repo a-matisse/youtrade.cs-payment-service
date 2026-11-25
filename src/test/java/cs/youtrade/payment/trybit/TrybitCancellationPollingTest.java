@@ -1,5 +1,7 @@
 package cs.youtrade.payment.trybit;
 
+import cs.youtrade.payment.config.PaymentProjectProperties;
+import cs.youtrade.payment.config.PaymentProjects;
 import cs.youtrade.payment.controller.trybit.dto.TrybitNotificationDto;
 import cs.youtrade.payment.service.trybit.TrybitCancellationPoller;
 import cs.youtrade.payment.service.trybit.TrybitPaymentService;
@@ -21,6 +23,8 @@ import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
 
+import static cs.youtrade.payment.trybit.TrybitTestProjects.LIS_TM;
+import static cs.youtrade.payment.trybit.TrybitTestProjects.PRIMARY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static cs.youtrade.payment.service.trybit.TrybitPaymentService.InvoiceProcessingMode.CANCELLATIONS_ONLY;
 import static org.mockito.ArgumentMatchers.*;
@@ -33,17 +37,18 @@ class TrybitCancellationPollingTest {
     private StreamOperations<String, String, String> stream;
     private TrybitPaymentService service;
     private TrybitCancellationPoller poller;
+    private PaymentProjects projects;
 
     @BeforeEach
     void setUp() {
         endpoint = mock(TrybitCommunicationEndpoint.class);
         redis = mock(RedisTemplate.class);
         stream = mock(StreamOperations.class);
-        when(endpoint.isConfigured()).thenReturn(true);
+        projects = TrybitTestProjects.single();
         when(redis.<String, String>opsForStream()).thenReturn(stream);
         when(stream.add(any(MapRecord.class))).thenReturn(RecordId.of("1-0"));
-        service = new TrybitPaymentService(endpoint, redis, "youtrade-payment", TrybitTestToken.SECRET);
-        poller = new TrybitCancellationPoller(endpoint, service, true, 2);
+        service = new TrybitPaymentService(endpoint, redis, "youtrade-payment", projects);
+        poller = new TrybitCancellationPoller(endpoint, service, projects, true, 2);
     }
 
     @ParameterizedTest
@@ -85,7 +90,7 @@ class TrybitCancellationPollingTest {
 
     @Test
     void continuesAfterMalformedInvoiceAndRetriesApiFailureNextTime() {
-        when(endpoint.listInvoices(any(), any(), eq(0), eq(100)))
+        when(endpoint.listInvoices(eq(PRIMARY), any(), any(), eq(0), eq(100)))
                 .thenThrow(new IllegalStateException("upstream unavailable"))
                 .thenReturn(List.of(new TrybitInvoice("INV-BAD", null, "canceled", "bad-order", null),
                         invoice("INV-UZRHPWD9", "canceled", "order-1")));
@@ -98,13 +103,13 @@ class TrybitCancellationPollingTest {
     void pagesThroughProviderInvoicesUsingUtcDates() {
         List<TrybitInvoice> first = IntStream.range(0, 100)
                 .mapToObj(i -> invoice("INV-PENDING" + i, "created", "order-" + i)).toList();
-        when(endpoint.listInvoices(any(), any(), eq(0), eq(100))).thenReturn(first);
-        when(endpoint.listInvoices(any(), any(), eq(100), eq(100)))
+        when(endpoint.listInvoices(eq(PRIMARY), any(), any(), eq(0), eq(100))).thenReturn(first);
+        when(endpoint.listInvoices(eq(PRIMARY), any(), any(), eq(100), eq(100)))
                 .thenReturn(List.of(invoice("INV-UZRHPWD9", "canceled", "order-final")));
         poller.poll();
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
-        verify(endpoint).listInvoices(today.minusDays(1), today, 0, 100);
-        verify(endpoint).listInvoices(today.minusDays(1), today, 100, 100);
+        verify(endpoint).listInvoices(PRIMARY, today.minusDays(1), today, 0, 100);
+        verify(endpoint).listInvoices(PRIMARY, today.minusDays(1), today, 100, 100);
         verify(stream).add(any(MapRecord.class));
     }
 
@@ -112,10 +117,10 @@ class TrybitCancellationPollingTest {
     void sharesCancellationDeduplicationWithWebhook() throws Exception {
         var canceled = invoice("INV-UZRHPWD9", "canceled", "order-1");
         page(List.of(canceled));
-        when(endpoint.getInvoice("INV-UZRHPWD9")).thenReturn(canceled);
+        when(endpoint.getInvoice(PRIMARY, "INV-UZRHPWD9")).thenReturn(canceled);
         var notification = new TrybitNotificationDto("success", "UZRHPWD9", "order-1", TrybitTestToken.valid());
         poller.poll();
-        assertEquals(TrybitPaymentService.NotificationResult.PROCESSED, service.proceed(notification));
+        assertEquals(TrybitPaymentService.NotificationResult.PROCESSED, service.proceed(LIS_TM, notification));
         verify(stream).add(any(MapRecord.class));
     }
 
@@ -123,8 +128,8 @@ class TrybitCancellationPollingTest {
     void doesNotRepeatWebhookCancellationDuringPolling() throws Exception {
         var canceled = invoice("INV-UZRHPWD9", "canceled", "order-1");
         page(List.of(canceled));
-        when(endpoint.getInvoice("INV-UZRHPWD9")).thenReturn(canceled);
-        service.proceed(new TrybitNotificationDto("success", "UZRHPWD9", "order-1", TrybitTestToken.valid()));
+        when(endpoint.getInvoice(PRIMARY, "INV-UZRHPWD9")).thenReturn(canceled);
+        service.proceed(LIS_TM, new TrybitNotificationDto("success", "UZRHPWD9", "order-1", TrybitTestToken.valid()));
         poller.poll();
         verify(stream).add(any(MapRecord.class));
     }
@@ -134,7 +139,7 @@ class TrybitCancellationPollingTest {
         var canceled = invoice("INV-UZRHPWD9", "canceled", "order-1");
         try (var executor = Executors.newFixedThreadPool(4)) {
             var jobs = IntStream.range(0, 12).<java.util.concurrent.Callable<Void>>mapToObj(i -> () -> {
-                service.processInvoice(canceled, CANCELLATIONS_ONLY);
+                service.processInvoice(LIS_TM, canceled, CANCELLATIONS_ONLY);
                 return null;
             }).toList();
             for (var result : executor.invokeAll(jobs)) {
@@ -146,16 +151,36 @@ class TrybitCancellationPollingTest {
 
     @Test
     void skipsPollingWhenDisabledOrCredentialsMissing() {
-        new TrybitCancellationPoller(endpoint, service, false, 2).poll();
+        new TrybitCancellationPoller(endpoint, service, projects, false, 2).poll();
         verifyNoInteractions(endpoint, redis);
-        when(endpoint.isConfigured()).thenReturn(false);
-        poller.poll();
-        verify(endpoint, never()).listInvoices(any(), any(), anyInt(), anyInt());
+        var unconfigured = new PaymentProjects(new PaymentProjectProperties(null, null), "");
+        new TrybitCancellationPoller(endpoint, service, unconfigured, true, 2).poll();
+        verifyNoInteractions(endpoint);
         verifyNoInteractions(redis);
     }
 
+    @Test
+    void pollsEachProjectAndDeduplicatesWithinItsOwnProject() {
+        var other = TrybitTestProjects.OTHER;
+        var canceled = invoice("INV-SAME", "canceled", "order-1");
+        when(endpoint.listInvoices(eq(PRIMARY), any(), any(), eq(0), eq(100)))
+                .thenThrow(new IllegalStateException("first project unavailable"))
+                .thenReturn(List.of(canceled));
+        when(endpoint.listInvoices(eq(other), any(), any(), eq(0), eq(100))).thenReturn(List.of(canceled));
+        var multiProjectPoller = new TrybitCancellationPoller(endpoint, service, TrybitTestProjects.multiple(), true, 2);
+        multiProjectPoller.poll();
+        multiProjectPoller.poll();
+        multiProjectPoller.poll();
+        var captor = org.mockito.ArgumentCaptor.<MapRecord<String, String, String>>captor();
+        verify(stream, times(2)).add(captor.capture());
+        var names = captor.getAllValues().stream()
+                .map(record -> com.google.gson.JsonParser.parseString(record.getValue().get("payload"))
+                        .getAsJsonObject().get("project").getAsString()).collect(java.util.stream.Collectors.toSet());
+        assertEquals(java.util.Set.of(LIS_TM, TrybitTestProjects.TWISTER_PAY), names);
+    }
+
     private void page(List<TrybitInvoice> invoices) {
-        when(endpoint.listInvoices(any(), any(), eq(0), eq(100))).thenReturn(invoices);
+        when(endpoint.listInvoices(eq(PRIMARY), any(), any(), eq(0), eq(100))).thenReturn(invoices);
     }
 
     private TrybitInvoice invoice(String uuid, String status, String orderId) {

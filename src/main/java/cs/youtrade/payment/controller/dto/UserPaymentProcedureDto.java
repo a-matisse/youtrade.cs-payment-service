@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 @Value
 @Builder
 public class UserPaymentProcedureDto {
+    String project;
     String id;
     BigDecimal amount;
     TopUpType type;

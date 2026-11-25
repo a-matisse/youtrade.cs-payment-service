@@ -25,8 +25,13 @@ import java.math.BigDecimal;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static cs.youtrade.payment.trybit.TrybitTestProjects.PRIMARY;
+import static cs.youtrade.payment.trybit.TrybitTestProjects.OTHER;
+import static cs.youtrade.payment.trybit.TrybitTestProjects.LIS_TM;
+import static cs.youtrade.payment.trybit.TrybitTestProjects.TWISTER_PAY;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -46,17 +51,43 @@ class TrybitPaymentTest {
         stream = mock(StreamOperations.class);
         when(redis.<String, String>opsForStream()).thenReturn(stream);
         when(stream.add(any(MapRecord.class))).thenReturn(RecordId.of("1-0"));
-        var service = new TrybitPaymentService(endpoint, redis, "youtrade-payment", TrybitTestToken.SECRET);
+        var projects = TrybitTestProjects.multiple();
+        var service = new TrybitPaymentService(endpoint, redis, "youtrade-payment", projects);
         mvc = MockMvcBuilders.standaloneSetup(new TrybitController(service),
-                new InnerPaymentController(mock(HeleketCommunicationEndpoint.class), service)).build();
+                new InnerPaymentController(mock(HeleketCommunicationEndpoint.class), service, projects)).build();
+    }
+
+    @Test
+    void exposesAvailableMethodsAndRequiresAnExplicitProject() throws Exception {
+        var projects = TrybitTestProjects.single();
+        var service = new TrybitPaymentService(endpoint, redis, "youtrade-payment", projects);
+        var heleket = mock(HeleketCommunicationEndpoint.class);
+        var payment = MockMvcBuilders.standaloneSetup(new InnerPaymentController(heleket, service, projects)).build();
+
+        payment.perform(get("/payment/methods").param("project", LIS_TM))
+                .andExpect(status().isOk()).andExpect(content().json("[\"HELEKET\",\"TRYBIT\"]"));
+        payment.perform(get("/payment/methods").param("project", TWISTER_PAY))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
+        payment.perform(get("/payment/methods").param("project", "unknown"))
+                .andExpect(status().isBadRequest());
+        payment.perform(get("/payment/methods")).andExpect(status().isBadRequest());
+        payment.perform(post("/payment/create/trybit").param("id", "order-1").param("amount", "10"))
+                .andExpect(status().isBadRequest());
+        payment.perform(post("/payment/create/heleket").param("id", "order-1").param("amount", "10"))
+                .andExpect(status().isBadRequest());
+        payment.perform(post("/payment/create/trybit").param("project", TWISTER_PAY)
+                        .param("id", "order-1").param("amount", "10"))
+                .andExpect(status().isServiceUnavailable());
+
+        verifyNoInteractions(heleket, endpoint, redis);
     }
 
     @Test
     void createsUsdPaymentWithSamePublicResponseAsHeleket() throws Exception {
-        when(endpoint.createPayment("order-1", new BigDecimal("100.25")))
+        when(endpoint.createPayment(PRIMARY, "order-1", new BigDecimal("100.25")))
                 .thenReturn(new TrybitInvoice("INV-89UX09KA", "https://pay.trybit.com/89UX09KA",
                         "created", null, new BigDecimal("100.25")));
-        mvc.perform(post("/payment/create/trybit").param("id", "order-1").param("amount", "100.25"))
+        mvc.perform(post("/payment/create/trybit").param("project", LIS_TM).param("id", "order-1").param("amount", "100.25"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("order-1"))
                 .andExpect(jsonPath("$.amount").value(100.25)).andExpect(jsonPath("$.type").value("TRYBIT"))
                 .andExpect(jsonPath("$.url").value("https://pay.trybit.com/89UX09KA"));
@@ -65,9 +96,9 @@ class TrybitPaymentTest {
 
     @Test
     void rejectsInvalidCreateRequestBeforeCallingProvider() throws Exception {
-        mvc.perform(post("/payment/create/trybit").param("id", "order-1").param("amount", "0"))
+        mvc.perform(post("/payment/create/trybit").param("project", LIS_TM).param("id", "order-1").param("amount", "0"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/payment/create/trybit").param("id", " ").param("amount", "10"))
+        mvc.perform(post("/payment/create/trybit").param("project", LIS_TM).param("id", " ").param("amount", "10"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(endpoint, redis);
     }
@@ -75,12 +106,13 @@ class TrybitPaymentTest {
     @ParameterizedTest
     @CsvSource({"paid,COMPLETED", "overpaid,COMPLETED", "partial,PENDING", "created,PENDING", "canceled,CANCELLED", "failed,CANCELLED"})
     void verifiesInvoiceAndPublishesAuthoritativeUsdAmount(String providerStatus, String expectedStatus) throws Exception {
-        when(endpoint.getInvoice("INV-89UX09KA")).thenReturn(invoice(providerStatus, "order-1"));
+        when(endpoint.getInvoice(PRIMARY, "INV-89UX09KA")).thenReturn(invoice(providerStatus, "order-1"));
         mvc.perform(post(CALLBACK).contentType(MediaType.APPLICATION_JSON).content(notification()))
                 .andExpect(status().isOk()).andExpect(content().string("true"));
         verify(stream).add(org.mockito.ArgumentMatchers.<MapRecord<String, String, String>>argThat(record -> {
             assertEquals("youtrade-payment", record.getStream());
             var event = com.google.gson.JsonParser.parseString(record.getValue().get("payload")).getAsJsonObject();
+            assertEquals(LIS_TM, event.get("project").getAsString());
             assertEquals("order-1", event.get("id").getAsString());
             assertEquals(new BigDecimal("100.25"), event.get("amount").getAsBigDecimal());
             assertEquals("TRYBIT", event.get("type").getAsString());
@@ -91,7 +123,7 @@ class TrybitPaymentTest {
 
     @Test
     void acceptsFormPostbackAndTrailingSlash() throws Exception {
-        when(endpoint.getInvoice("INV-89UX09KA")).thenReturn(invoice("paid", "order-1"));
+        when(endpoint.getInvoice(PRIMARY, "INV-89UX09KA")).thenReturn(invoice("paid", "order-1"));
         mvc.perform(post(CALLBACK + "/").contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("status", "success").param("invoice_id", "89UX09KA")
                         .param("order_id", "order-1").param("token", TrybitTestToken.valid()))
@@ -160,10 +192,10 @@ class TrybitPaymentTest {
 
     @Test
     void rejectsOrderMismatchAndUnknownStatusWithoutPublishing() throws Exception {
-        when(endpoint.getInvoice("INV-89UX09KA")).thenReturn(invoice("paid", "another-order"));
+        when(endpoint.getInvoice(PRIMARY, "INV-89UX09KA")).thenReturn(invoice("paid", "another-order"));
         mvc.perform(post(CALLBACK).contentType(MediaType.APPLICATION_JSON).content(notification()))
                 .andExpect(status().isBadRequest());
-        when(endpoint.getInvoice("INV-89UX09KA")).thenReturn(invoice("unknown", "order-1"));
+        when(endpoint.getInvoice(PRIMARY, "INV-89UX09KA")).thenReturn(invoice("unknown", "order-1"));
         mvc.perform(post(CALLBACK).contentType(MediaType.APPLICATION_JSON).content(notification()))
                 .andExpect(status().isBadGateway());
         verifyNoInteractions(redis);
@@ -171,10 +203,43 @@ class TrybitPaymentTest {
 
     @Test
     void doesNotAcknowledgePaymentIfRedisWriteFails() throws Exception {
-        when(endpoint.getInvoice("INV-89UX09KA")).thenReturn(invoice("paid", "order-1"));
+        when(endpoint.getInvoice(PRIMARY, "INV-89UX09KA")).thenReturn(invoice("paid", "order-1"));
         when(stream.add(any(MapRecord.class))).thenReturn(null);
         mvc.perform(post(CALLBACK).contentType(MediaType.APPLICATION_JSON).content(notification()))
                 .andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
+    void usesSelectedProjectForCreationAndRejectsUnknownProject() throws Exception {
+        var amount = new BigDecimal("100.25");
+        when(endpoint.createPayment(OTHER, "order-1", amount))
+                .thenReturn(new TrybitInvoice("INV-89UX09KA", "https://pay.trybit.com/89UX09KA",
+                        "created", null, amount));
+        mvc.perform(post("/payment/create/trybit").param("project", TWISTER_PAY).param("id", "order-1").param("amount", "100.25"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/payment/create/trybit").param("project", "unknown").param("id", "order-1").param("amount", "100.25"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/payment/create/trybit").param("id", "order-1").param("amount", "100.25"))
+                .andExpect(status().isBadRequest());
+        verify(endpoint).createPayment(OTHER, "order-1", amount);
+        verifyNoMoreInteractions(endpoint);
+    }
+
+    @Test
+    void rejectsAnotherProjectsTokenAndPublishesWithSelectedProject() throws Exception {
+        String callback = "/webhook/trybit/" + TWISTER_PAY + "/notification";
+        mvc.perform(post(callback).contentType(MediaType.APPLICATION_JSON).content(notification()))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(endpoint, redis);
+
+        when(endpoint.getInvoice(OTHER, "INV-89UX09KA")).thenReturn(invoice("paid", "order-1"));
+        mvc.perform(post(callback).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("status", "success").param("invoice_id", "89UX09KA").param("order_id", "order-1")
+                        .param("token", TrybitTestToken.valid(OTHER.secretKey())))
+                .andExpect(status().isOk());
+        verify(stream).add(org.mockito.ArgumentMatchers.<MapRecord<String, String, String>>argThat(record ->
+                TWISTER_PAY.equals(com.google.gson.JsonParser.parseString(record.getValue().get("payload"))
+                        .getAsJsonObject().get("project").getAsString())));
     }
 
     private TrybitInvoice invoice(String status, String orderId) {

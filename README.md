@@ -2,7 +2,68 @@
 
 Creates hosted payment links and publishes provider notifications to the existing
 Redis Stream (`youtrade-payment`, field `payload`). The consumer applies balance
-updates and must handle redelivery idempotently by order `id`, as with Heleket.
+updates and must handle redelivery idempotently by `project` and order `id`.
+
+[Patch documentation and API changes](docs/README.md)
+
+## Payment projects
+
+The supported project names are `lis-tm` and `twister-pay`.
+`GET /payment/methods?project=twister-pay` returns the available methods as
+a JSON array, for example `["HELEKET"]`, or `[]` when neither provider is configured.
+The `project` parameter is required for this endpoint and for both
+`POST /payment/create/heleket` and `POST /payment/create/trybit`.
+Missing or unknown names return HTTP 400. Creating a payment with a provider
+that is disabled for the selected project returns HTTP 503.
+
+In `application.yaml`, project credentials live under `youtrade.payment.lis-tm`
+and `youtrade.payment.twister-pay`. Shared settings, including the provider API
+URLs, live under `youtrade.payment.heleket` and `youtrade.payment.trybit`.
+Set credentials in `.env` for local runs or `default.env` for Docker Compose.
+
+| Provider | `lis-tm` | `twister-pay` |
+| --- | --- | --- |
+| Heleket | `HELEKET_UUID`, `HELEKET_API` | `TWISTER_PAY_HELEKET_UUID`, `TWISTER_PAY_HELEKET_API` |
+| TryBit | `TRYBIT_SHOP_ID`, `TRYBIT_API_KEY`, `TRYBIT_SECRET_KEY` | `TWISTER_PAY_TRYBIT_SHOP_ID`, `TWISTER_PAY_TRYBIT_API_KEY`, `TWISTER_PAY_TRYBIT_SECRET_KEY` |
+
+Heleket requires a distinct merchant UUID per project and a payment API key.
+Set `HELEKET_SHARED_API_KEY` when both merchants use the same key. A nonblank
+project key takes precedence over the shared key. TryBit requires all three
+fields and distinct credentials per project. A provider with missing required
+fields is omitted from that project's available methods.
+
+| Provider | Existing callback | Project callback |
+| --- | --- | --- |
+| Heleket | `/webhook/heleket` | `/webhook/heleket/{project}` |
+| TryBit | `/webhook/trybit/notification` | `/webhook/trybit/{project}/notification` |
+
+New Heleket invoices receive the project callback URL. The default API URL is
+`https://api.heleket.hk/v1`; set `HELEKET_BASE_URL` to override it and
+`HELEKET_CALLBACK_URL` to override the callback base URL.
+Both invoice creation and lookup send a JSON POST with `merchant` and `sign`
+headers. The service escapes slashes and signs the same UTF-8 JSON bytes it
+sends. Webhook verification removes the body field `sign` before calculating
+the expected signature with the documented JSON encoding.
+[Request format](https://doc.heleket.hk/ru/general/request-format) ·
+[Webhook verification](https://doc.heleket.hk/ru/methods/payments/webhook)
+
+The service resolves callbacks on the existing URLs using the signature.
+When Heleket projects share a key, it checks the invoice UUID and order ID
+against the merchant's `/payment/info` response before publishing the event.
+Set TryBit's notification URL per project in its dashboard. Forward the project
+callback paths to the payment service in the reverse proxy. Keep the credentials
+for previously issued invoices configured while their callbacks can still arrive.
+
+Every new event carries the configured project name, for example:
+
+```json
+{"project":"twister-pay","id":"YOUR_ORDER_ID","amount":100.25,"type":"HELEKET","status":"COMPLETED"}
+```
+
+Update payment clients to send `project` on create requests before deploying
+this service. Upgrade Redis consumers to route by `project` before enabling
+both projects on the shared stream. Older events lack `project` and can be attributed to the
+`lis-tm` during migration if they came from the original integration.
 
 ## TryBit API V2
 
@@ -11,13 +72,13 @@ Copy `.env.example` to `.env` and fill in `TRYBIT_API_KEY`, `TRYBIT_SHOP_ID` and
 `.env.*` are ignored by Git; `.env.example` contains no credentials. Spring loads
 `.env` from the working directory as a properties file: use unquoted `KEY=value`
 lines, without `export`. Environment variables take precedence over the file.
-Existing Heleket and Redis settings are still required to run the whole service.
+Redis settings are required to publish payment events.
 Docker Compose currently loads `default.env`; put these variables there when
 using Compose, or supply `.env` through the container's environment.
 
-Configure the project's notification URL in the TryBit dashboard:
+For `lis-tm`, configure the project notification URL in the TryBit dashboard:
 
-`https://youtradecs.xyz/webhook/trybit/notification`
+`https://youtradecs.xyz/webhook/trybit/lis-tm/notification`
 
 The notification URL is a **project setting**, not an invoice-creation parameter.
 Both JSON (recommended) and `application/x-www-form-urlencoded` POSTBACKs are
@@ -26,7 +87,7 @@ supported, including a trailing slash on the callback URL.
 Create a payment with:
 
 ```http
-POST /payment/create/trybit?id=YOUR_ORDER_ID&amount=100.25
+POST /payment/create/trybit?project=lis-tm&id=YOUR_ORDER_ID&amount=100.25
 ```
 
 Response (same shape as Heleket):
@@ -38,7 +99,7 @@ Response (same shape as Heleket):
 Invoices are created in USD with a one-hour payment lifetime, explicitly sent as
 `add_fields.time_to_pay: {"hours": 1, "minutes": 0}`.
 The callback requires an unexpired HS256 JWT signed
-with `TRYBIT_SECRET_KEY`, then retrieves the invoice through the authenticated
+with the project's secret key, then retrieves the invoice through the authenticated
 TryBit API. The event's order, status and `amount_usd` come from that API response,
 not from the untrusted notification. Cryptocurrency amounts are never used as USD.
 
@@ -51,7 +112,7 @@ not from the untrusted notification. Cryptocurrency amounts are never used as US
 Event example:
 
 ```json
-{"id":"YOUR_ORDER_ID","amount":100.25,"type":"TRYBIT","status":"COMPLETED"}
+{"project":"lis-tm","id":"YOUR_ORDER_ID","amount":100.25,"type":"TRYBIT","status":"COMPLETED"}
 ```
 
 As with Heleket, the event amount is the original invoice amount (USD), including
@@ -60,20 +121,22 @@ documents POSTBACK delivery after invoice confirmation; these mappings do not
 imply that it sends a webhook for every intermediate or canceled state.
 
 A fallback poll checks the provider's invoice list every 60 seconds (fixed delay,
-first run after 10 seconds). It scans invoices created today and yesterday in UTC,
+first run after 10 seconds) with each TryBit project's own API key. It scans
+invoices created today and yesterday in UTC,
 including invoices created before this service restart, and publishes `CANCELLED`
 for `canceled` or `failed` invoices with a real order ID. It does not replay paid
 or pending invoices from the history. Pagination uses batches of 100, with a safety
-limit of 100 pages per pass; reaching that limit produces a warning.
+limit of 100 pages per project per pass. Reaching that limit produces a warning.
 
 Cancellation events from polling and webhooks share a concurrent in-memory cache
+keyed by project name and invoice UUID
 through the common `TrybitPaymentService.processInvoice(...)` entry point. Invoice
 validation, status mapping, cancellation deduplication and event publication are
 separate steps; polling selects the `CANCELLATIONS_ONLY` processing mode.
 The cache retains entries for three days. Redis failures do not populate it, so the next
 poll retries publication. There is no new database. After a restart or across
 multiple instances, a cancellation can be delivered again; the consumer must
-deduplicate by order ID. Other repeated valid webhooks may also repeat events.
+deduplicate by project and order ID. Other repeated valid webhooks may also repeat events.
 
 Set `TRYBIT_POLL_ENABLED=false` to disable the fallback, or adjust
 `TRYBIT_POLL_INTERVAL_MS` (default `60000`). `TRYBIT_POLL_LOOKBACK_DAYS` accepts 1
@@ -88,8 +151,8 @@ notifications). Signature verification still applies to these notifications.
 
 The callback returns HTTP 200 with `true` after Redis accepts a regular order event. Invalid
 signatures return 401, malformed or mismatched orders 400, upstream failures or
-unknown statuses 502. Missing TryBit configuration returns 503, while Heleket
-remains available. API/Redis failures are not acknowledged as successful payments.
+unknown statuses 502. A project callback for disabled TryBit returns 503.
+API and Redis failures prevent a successful payment acknowledgment.
 
 Official contract:
 [authorization](https://docs.trybit.com/api-reference-v2/authorization),
@@ -112,13 +175,14 @@ Then, in another terminal:
 mvn -Dtrybit.test.base-url=http://localhost:18450/trybit/v2 package
 ```
 
-The fixture tests creation, confirmation, USD mapping and upstream errors without
-calling the real provider. Redis writes are mocked and their payload is asserted.
+The simulation exercises both providers, including project-specific credentials,
+Heleket callback URLs, signed JSON and invoice ownership with a shared key.
+It also checks TryBit confirmation, USD mapping and upstream errors.
+Redis writes are mocked and their payload is asserted.
 The separate `mvn -Dtrybit.live-check=true -Dtest=TrybitLiveApiTest test` check reads
 credentials from `.env` and creates **one new unpaid USD 1.00 invoice per run** at
 the real provider, then reads it back. It never pays an invoice or writes to Redis.
 It is disabled by default.
 
-Verified locally: 39 automated tests passed against local mocks/fixtures; the
-separate live check created and retrieved invoice `INV-SRDS4ITE`. Actual provider
-POSTBACK delivery and the external Redis consumer were not exercised.
+An earlier single-project live check created and retrieved TryBit invoice
+`INV-SRDS4ITE`. Multi-project configuration is verified with local fixtures.

@@ -30,11 +30,12 @@ public class HeleketPaymentService {
         this.redisStreamName = redisStreamName;
     }
 
-    public boolean proceed(String jsonBody) {
+    public boolean proceed(String project, String jsonBody) {
         // 1. Создание внутренней платежной информации на основе ответа
         var payment = GSON.fromJson(jsonBody, HeleketPaymentDto.class);
         UserPaymentProcedureDto ans = UserPaymentProcedureDto
                 .builder()
+                .project(project)
                 .id(payment.getOrderId())
                 .amount(payment.getAmount())
                 .type(TopUpType.HELEKET)

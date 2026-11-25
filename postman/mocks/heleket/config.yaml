@@ -1,0 +1,11 @@
+version: 1
+name: Heleket payment fixture
+slug: heleket
+protocol: http
+port: 4500
+origin: api.heleket.hk
+interceptRequests: true
+scenarios:
+  - name: default
+    path: ./default.js
+    default: true

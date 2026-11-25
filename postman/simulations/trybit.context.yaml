@@ -1,11 +1,16 @@
 name: TryBit payment integration
 sources:
+  - https://doc.heleket.hk/ru/general/request-format
+  - https://doc.heleket.hk/methods/payments/payment-information
+  - https://doc.heleket.hk/methods/payments/creating-invoice
+  - https://doc.heleket.hk/methods/payments/webhook
   - https://docs.trybit.com/api-reference-v2/authorization
   - https://docs.trybit.com/api-reference-v2/create-invoice
   - https://docs.trybit.com/api-reference-v2/invoice-information
   - https://docs.trybit.com/api-reference-v2/invoice-list
   - https://docs.trybit.com/api-reference-v2/postback
 scope:
+  - Two sets of provider credentials exercise per-project creation, callback signatures, and TryBit invoice listing.
   - Creation and invoice lookup exercise the real Apache HTTP client and Gson serialization.
   - Synthetic HS256 POSTBACKs exercise the MVC handler and real TrybitPaymentService.
   - Redis is mocked in these tests; stream payloads and lack of writes on rejection are asserted.
@@ -14,6 +19,8 @@ assumptions:
   - The fixture's control route represents invoice confirmation; it is not a TryBit API endpoint.
   - Owner mock lookup was skipped because the installed CLI does not support postman status.
 observed:
+  - On 2026-11-25, the local Postman CLI 1.73.0 run with working changes on 4ced21a accepted signed UTF-8 JSON POSTs to Heleket payment and payment/info. The fixture checked merchant, content type, the signature of slash-escaped JSON, and body length.
+  - The shared-key contract test accepted a signed webhook containing Cyrillic text and an escaped slash. It rejected a mismatched invoice or signature without writing to Redis and asserted the project on accepted events.
   - The real API reported INV-UZRHPWD9 as canceled with a real order_id and amount_usd 100.
   - The real merchant list API returned 8 invoices for the poll window, including INV-UZRHPWD9.
   - Cancellation polling scans today and yesterday in UTC without publishing historical paid invoices.
@@ -26,4 +33,5 @@ observed:
   - A separate opt-in live check created and read unpaid USD 1.00 invoice INV-SRDS4ITE.
 unverified:
   - Actual provider webhook delivery, retry behavior and real blockchain payments.
+  - Live Heleket behavior when two merchant UUIDs use the same payment API key, including the response for an invoice belonging to the other merchant.
   - New TRYBIT enum support and idempotency in the external Redis consumer.
