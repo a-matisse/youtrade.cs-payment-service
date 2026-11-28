@@ -25,6 +25,7 @@ import java.math.BigDecimal;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static cs.youtrade.payment.trybit.TrybitTestProjects.PRIMARY;
 import static cs.youtrade.payment.trybit.TrybitTestProjects.OTHER;
 import static cs.youtrade.payment.trybit.TrybitTestProjects.LIS_TM;
@@ -86,7 +87,7 @@ class TrybitPaymentTest {
     void createsUsdPaymentWithSamePublicResponseAsHeleket() throws Exception {
         when(endpoint.createPayment(PRIMARY, "order-1", new BigDecimal("100.25")))
                 .thenReturn(new TrybitInvoice("INV-89UX09KA", "https://pay.trybit.com/89UX09KA",
-                        "created", null, new BigDecimal("100.25")));
+                        "created", null, new BigDecimal("100.25"), null));
         mvc.perform(post("/payment/create/trybit").param("project", LIS_TM).param("id", "order-1").param("amount", "100.25"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("order-1"))
                 .andExpect(jsonPath("$.amount").value(100.25)).andExpect(jsonPath("$.type").value("TRYBIT"))
@@ -106,7 +107,9 @@ class TrybitPaymentTest {
     @ParameterizedTest
     @CsvSource({"paid,COMPLETED", "overpaid,COMPLETED", "partial,PENDING", "created,PENDING", "canceled,CANCELLED", "failed,CANCELLED"})
     void verifiesInvoiceAndPublishesAuthoritativeUsdAmount(String providerStatus, String expectedStatus) throws Exception {
-        when(endpoint.getInvoice(PRIMARY, "INV-89UX09KA")).thenReturn(invoice(providerStatus, "order-1"));
+        when(endpoint.getInvoice(PRIMARY, "INV-89UX09KA")).thenReturn(new TrybitInvoice(
+                "INV-89UX09KA", null, providerStatus, "order-1", new BigDecimal("100.25"),
+                "2026-11-28 14:15:16.123456"));
         mvc.perform(post(CALLBACK).contentType(MediaType.APPLICATION_JSON).content(notification()))
                 .andExpect(status().isOk()).andExpect(content().string("true"));
         verify(stream).add(org.mockito.ArgumentMatchers.<MapRecord<String, String, String>>argThat(record -> {
@@ -117,7 +120,26 @@ class TrybitPaymentTest {
             assertEquals(new BigDecimal("100.25"), event.get("amount").getAsBigDecimal());
             assertEquals("TRYBIT", event.get("type").getAsString());
             assertEquals(expectedStatus, event.get("status").getAsString());
+            if ("COMPLETED".equals(expectedStatus)) {
+                assertEquals("2026-11-28T14:15:16.123456Z", event.get("paidAt").getAsString());
+            } else {
+                assertFalse(event.has("paidAt"));
+            }
             return true;
+        }));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = "invalid-date")
+    void publishesPaidInvoiceWithoutAnUnusableCompletionTime(String dateFinished) throws Exception {
+        when(endpoint.getInvoice(PRIMARY, "INV-89UX09KA")).thenReturn(new TrybitInvoice(
+                "INV-89UX09KA", null, "paid", "order-1", new BigDecimal("100.25"), dateFinished));
+        mvc.perform(post(CALLBACK).contentType(MediaType.APPLICATION_JSON).content(notification()))
+                .andExpect(status().isOk()).andExpect(content().string("true"));
+        verify(stream).add(org.mockito.ArgumentMatchers.<MapRecord<String, String, String>>argThat(record -> {
+            var event = com.google.gson.JsonParser.parseString(record.getValue().get("payload")).getAsJsonObject();
+            return "COMPLETED".equals(event.get("status").getAsString()) && !event.has("paidAt");
         }));
     }
 
@@ -214,7 +236,7 @@ class TrybitPaymentTest {
         var amount = new BigDecimal("100.25");
         when(endpoint.createPayment(OTHER, "order-1", amount))
                 .thenReturn(new TrybitInvoice("INV-89UX09KA", "https://pay.trybit.com/89UX09KA",
-                        "created", null, amount));
+                        "created", null, amount, null));
         mvc.perform(post("/payment/create/trybit").param("project", TWISTER_PAY).param("id", "order-1").param("amount", "100.25"))
                 .andExpect(status().isOk());
         mvc.perform(post("/payment/create/trybit").param("project", "unknown").param("id", "order-1").param("amount", "100.25"))
@@ -243,7 +265,7 @@ class TrybitPaymentTest {
     }
 
     private TrybitInvoice invoice(String status, String orderId) {
-        return new TrybitInvoice("INV-89UX09KA", null, status, orderId, new BigDecimal("100.25"));
+        return new TrybitInvoice("INV-89UX09KA", null, status, orderId, new BigDecimal("100.25"), null);
     }
 
     private String notification() throws Exception {

@@ -92,7 +92,7 @@ class TrybitCancellationPollingTest {
     void continuesAfterMalformedInvoiceAndRetriesApiFailureNextTime() {
         when(endpoint.listInvoices(eq(PRIMARY), any(), any(), eq(0), eq(100)))
                 .thenThrow(new IllegalStateException("upstream unavailable"))
-                .thenReturn(List.of(new TrybitInvoice("INV-BAD", null, "canceled", "bad-order", null),
+                .thenReturn(List.of(new TrybitInvoice("INV-BAD", null, "canceled", "bad-order", null, null),
                         invoice("INV-UZRHPWD9", "canceled", "order-1")));
         poller.poll();
         poller.poll();
@@ -184,6 +184,6 @@ class TrybitCancellationPollingTest {
     }
 
     private TrybitInvoice invoice(String uuid, String status, String orderId) {
-        return new TrybitInvoice(uuid, null, status, orderId, new BigDecimal("100.00"));
+        return new TrybitInvoice(uuid, null, status, orderId, new BigDecimal("100.00"), null);
     }
 }

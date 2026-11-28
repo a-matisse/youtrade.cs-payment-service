@@ -22,6 +22,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -180,13 +183,27 @@ public class TrybitPaymentService {
     }
 
     private void publishEvent(String project, TrybitInvoice invoice, PaymentStatus status) {
+        String paidAt = status == PaymentStatus.COMPLETED ? parsePaidAt(invoice) : null;
         var event = UserPaymentProcedureDto.builder()
                 .project(project).id(invoice.orderId()).amount(invoice.amountUsd())
-                .type(TopUpType.TRYBIT).status(status).build();
+                .type(TopUpType.TRYBIT).status(status).paidAt(paidAt).build();
         MapRecord<String, String, String> record = MapRecord.create(redisStreamName,
                 Map.of("payload", GSON.toJson(event)));
         if (redisTemplate.opsForStream().add(record) == null) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Payment event was not published");
+        }
+    }
+
+    private String parsePaidAt(TrybitInvoice invoice) {
+        String dateFinished = invoice.dateFinished();
+        if (dateFinished == null || dateFinished.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDateTime.parse(dateFinished.strip().replace(' ', 'T')).toInstant(ZoneOffset.UTC).toString();
+        } catch (DateTimeParseException e) {
+            log.warn("Invalid TryBit completion time for invoice {}", invoice.uuid());
+            return null;
         }
     }
 

@@ -9,6 +9,7 @@ public record TrybitInvoice(
         String link,
         String status,
         @SerializedName("order_id") String orderId,
-        @SerializedName("amount_usd") BigDecimal amountUsd
+        @SerializedName("amount_usd") BigDecimal amountUsd,
+        @SerializedName("date_finished") String dateFinished
 ) {
 }

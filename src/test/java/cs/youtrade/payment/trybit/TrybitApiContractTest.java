@@ -107,7 +107,8 @@ class TrybitApiContractTest {
             mvc.perform(post("/payment/create/heleket").param("project", TrybitTestProjects.TWISTER_PAY)
                             .param("id", "second-order").param("amount", "100.25"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.url").value("https://pay.heleket.hk/pay/second-merchant"));
-            String heleketBody = "{\"order_id\":\"second-order\",\"status\":\"paid\",\"amount\":\"100.25\"}";
+            String heleketBody = "{\"order_id\":\"second-order\",\"status\":\"paid_over\","
+                    + "\"amount\":\"100.25\",\"payment_amount_usd\":\"110.00\"}";
             mvc.perform(post("/webhook/heleket/twister-pay").contentType(MediaType.APPLICATION_JSON)
                             .header("X-Real-IP", "31.133.220.8").content(signHeleket(heleketBody, TrybitTestProjects.PRIMARY_HELEKET.apiKey())))
                     .andExpect(status().isBadRequest());
@@ -118,7 +119,9 @@ class TrybitApiContractTest {
             verify(stream).add(org.mockito.ArgumentMatchers.<MapRecord<String, String, String>>argThat(record -> {
                 var event = com.google.gson.JsonParser.parseString(record.getValue().get("payload")).getAsJsonObject();
                 return TrybitTestProjects.TWISTER_PAY.equals(event.get("project").getAsString())
-                        && "HELEKET".equals(event.get("type").getAsString());
+                        && "HELEKET".equals(event.get("type").getAsString())
+                        && event.get("amount").getAsBigDecimal().compareTo(new BigDecimal("100.25")) == 0
+                        && !event.has("paidAt");
             }));
             clearInvocations(redis, stream);
 
@@ -137,15 +140,17 @@ class TrybitApiContractTest {
                     .andExpect(status().isOk());
             var secondInvoices = endpoint.client.listInvoices(TrybitTestProjects.OTHER, today.minusDays(1), today, 0, 100);
             org.junit.jupiter.api.Assertions.assertEquals("second-order", secondInvoices.getFirst().orderId());
-            control(baseUrl, "{\"status\":\"paid\"}");
+            control(baseUrl, "{\"status\":\"overpaid\",\"date_finished\":\"2026-11-28 14:15:16.123456\","
+                    + "\"amount_paid_usd\":110.00}");
             String notification = new ObjectMapper().writeValueAsString(Map.of("status", "success",
                     "invoice_id", "89UX09KA", "order_id", "contract-order", "token", TrybitTestToken.valid()));
             mvc.perform(post("/webhook/trybit/notification").contentType(MediaType.APPLICATION_JSON).content(notification))
                     .andExpect(status().isOk()).andExpect(content().string("true"));
             verify(stream).add(org.mockito.ArgumentMatchers.<MapRecord<String, String, String>>argThat(record -> {
                 var event = com.google.gson.JsonParser.parseString(record.getValue().get("payload")).getAsJsonObject();
-                return event.get("amount").getAsBigDecimal().compareTo(new java.math.BigDecimal("100.25")) == 0
-                        && event.get("status").getAsString().equals("COMPLETED");
+                return event.get("amount").getAsBigDecimal().compareTo(new BigDecimal("100.25")) == 0
+                        && event.get("status").getAsString().equals("COMPLETED")
+                        && "2026-11-28T14:15:16.123456Z".equals(event.get("paidAt").getAsString());
             }));
 
             clearInvocations(redis, stream);

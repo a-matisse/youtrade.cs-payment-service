@@ -29,9 +29,11 @@ observed:
   - Authenticated JSON and form callbacks without order_id return 200 with an empty body and log the skip without API or Redis access.
   - The real HTTP client called the fixture's create and merchant info endpoints successfully.
   - A verified paid callback published the asserted USD amount and COMPLETED status.
+  - On 2026-11-28, the local contract test read date_finished from the TryBit invoice-info fixture and asserted ISO 8601 paidAt in the Redis payload. Overpayment scenarios for both providers confirmed that amount still represents the invoice amount.
   - Upstream 503, malformed JSON and API error responses returned 502 without Redis writes.
   - A separate opt-in live check created and read unpaid USD 1.00 invoice INV-SRDS4ITE.
 unverified:
   - Actual provider webhook delivery, retry behavior and real blockchain payments.
+  - The timezone of TryBit date_finished has not been verified against a live completed invoice. The service assumes UTC, as documented for other invoice timestamps.
   - Live Heleket behavior when two merchant UUIDs use the same payment API key, including the response for an invoice belonging to the other merchant.
   - New TRYBIT enum support and idempotency in the external Redis consumer.

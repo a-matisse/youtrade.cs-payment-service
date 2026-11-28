@@ -15,4 +15,5 @@ public class UserPaymentProcedureDto {
     BigDecimal amount;
     TopUpType type;
     PaymentStatus status;
+    String paidAt;
 }

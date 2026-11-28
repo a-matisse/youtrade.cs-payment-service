@@ -52,6 +52,8 @@ http.createServer(async (req, res) => {
       const invoice = await pm.state.get('trybit.invoice.test-shop');
       if (invoice && body.status) {
         invoice.status = body.status;
+        invoice.date_finished = body.date_finished ?? null;
+        invoice.amount_paid_usd = body.amount_paid_usd ?? null;
         await pm.state.set('trybit.invoice.test-shop', invoice);
       }
       await pm.state.set('trybit.failure', body.failure || null);
