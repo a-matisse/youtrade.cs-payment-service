@@ -18,7 +18,7 @@ youtrade:
         name: youtrade-payment
 
     heleket:
-      base-url: ${HELEKET_BASE_URL:https://api.heleket.hk/v1}
+      base-url: ${HELEKET_BASE_URL:https://api.rootpeek.com/v1}
       callback-base-url: ${HELEKET_CALLBACK_URL:https://youtradecs.xyz/webhook/heleket}
       api-key: ${HELEKET_SHARED_API_KEY:}
 

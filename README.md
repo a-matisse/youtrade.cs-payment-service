@@ -38,8 +38,9 @@ fields is omitted from that project's available methods.
 | TryBit | `/webhook/trybit/notification` | `/webhook/trybit/{project}/notification` |
 
 New Heleket invoices receive the project callback URL. The default API URL is
-`https://api.heleket.hk/v1`; set `HELEKET_BASE_URL` to override it and
+`https://api.rootpeek.com/v1`; set `HELEKET_BASE_URL` to override it and
 `HELEKET_CALLBACK_URL` to override the callback base URL.
+The Heleket webhook allowlist permits requests from `91.227.144.71`.
 Both invoice creation and lookup send a JSON POST with `merchant` and `sign`
 headers. The service escapes slashes and signs the same UTF-8 JSON bytes it
 sends. Webhook verification removes the body field `sign` before calculating

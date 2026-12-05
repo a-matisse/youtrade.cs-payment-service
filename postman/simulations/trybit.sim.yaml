@@ -9,5 +9,5 @@ mocks:
   - name: heleket
     routeKey: heleket
     origin:
-      - api.heleket.hk
+      - api.rootpeek.com
     path: postman/mocks/heleket/config.yaml

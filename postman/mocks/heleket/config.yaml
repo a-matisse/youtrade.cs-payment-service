@@ -3,7 +3,7 @@ name: Heleket payment fixture
 slug: heleket
 protocol: http
 port: 4500
-origin: api.heleket.hk
+origin: api.rootpeek.com
 interceptRequests: true
 scenarios:
   - name: default

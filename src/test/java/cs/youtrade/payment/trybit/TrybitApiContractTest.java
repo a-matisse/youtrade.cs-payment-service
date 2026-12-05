@@ -61,20 +61,20 @@ class TrybitApiContractTest {
                 + "\"additional_data\":\"Оплата\\/заказ\"}")
                 .formatted(invoice.getUuid(), invoice.getOrderId());
         mvc.perform(post("/webhook/heleket/twister-pay").contentType(MediaType.APPLICATION_JSON)
-                        .header("X-Real-IP", "31.133.220.8").content(signHeleket(body.replace("\\/", "/"), sharedKey)))
+                        .header("X-Real-IP", "91.227.144.71").content(signHeleket(body.replace("\\/", "/"), sharedKey)))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/webhook/heleket/lis-tm").contentType(MediaType.APPLICATION_JSON)
-                        .header("X-Real-IP", "31.133.220.8").content(signHeleket(body, sharedKey)))
+                        .header("X-Real-IP", "91.227.144.71").content(signHeleket(body, sharedKey)))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/webhook/heleket/twister-pay").contentType(MediaType.APPLICATION_JSON)
-                        .header("X-Real-IP", "31.133.220.8")
+                        .header("X-Real-IP", "91.227.144.71")
                         .content(signHeleket(body.replace("shared-key-order", "another-order"), sharedKey)))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(redis);
 
         for (String url : new String[]{"/webhook/heleket", "/webhook/heleket/twister-pay"}) {
             mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON)
-                            .header("X-Real-IP", "31.133.220.8").content(signHeleket(body, sharedKey)))
+                            .header("X-Real-IP", "91.227.144.71").content(signHeleket(body, sharedKey)))
                     .andExpect(status().isOk());
         }
         verify(stream, times(2)).add(org.mockito.ArgumentMatchers.<MapRecord<String, String, String>>argThat(record -> {
@@ -110,11 +110,11 @@ class TrybitApiContractTest {
             String heleketBody = "{\"order_id\":\"second-order\",\"status\":\"paid_over\","
                     + "\"amount\":\"100.25\",\"payment_amount_usd\":\"110.00\"}";
             mvc.perform(post("/webhook/heleket/twister-pay").contentType(MediaType.APPLICATION_JSON)
-                            .header("X-Real-IP", "31.133.220.8").content(signHeleket(heleketBody, TrybitTestProjects.PRIMARY_HELEKET.apiKey())))
+                            .header("X-Real-IP", "91.227.144.71").content(signHeleket(heleketBody, TrybitTestProjects.PRIMARY_HELEKET.apiKey())))
                     .andExpect(status().isBadRequest());
             verifyNoInteractions(redis);
             mvc.perform(post("/webhook/heleket/twister-pay").contentType(MediaType.APPLICATION_JSON)
-                            .header("X-Real-IP", "31.133.220.8").content(signHeleket(heleketBody, TrybitTestProjects.OTHER_HELEKET.apiKey())))
+                            .header("X-Real-IP", "91.227.144.71").content(signHeleket(heleketBody, TrybitTestProjects.OTHER_HELEKET.apiKey())))
                     .andExpect(status().isOk());
             verify(stream).add(org.mockito.ArgumentMatchers.<MapRecord<String, String, String>>argThat(record -> {
                 var event = com.google.gson.JsonParser.parseString(record.getValue().get("payload")).getAsJsonObject();
