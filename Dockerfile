@@ -7,6 +7,7 @@ WORKDIR /app
 # Копируем файлы проекта
 COPY pom.xml .
 COPY src ./src
+COPY docs/PS-001/api/finance.openapi.json docs/PS-001/api/payment-event.schema.json ./docs/PS-001/api/
 # Копируем default.env (убедись, что файл рядом с Dockerfile)
 COPY default.env /app/default.env
 
