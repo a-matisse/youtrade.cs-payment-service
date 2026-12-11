@@ -161,6 +161,17 @@ Official contract:
 [invoice information](https://docs.trybit.com/api-reference-v2/invoice-information),
 [POSTBACK](https://docs.trybit.com/api-reference-v2/postback).
 
+## Finance reconciliation
+
+The existing Redis event can carry the confirmed amount paid by the customer and
+a versioned `finance` block with merchant credit, currency, fees and identifiers.
+It does not require an additional provider request. For period reconciliation,
+use the read-only `GET /payment/finance/movements` endpoint with a project-specific
+Bearer token and a separately configured cursor signing secret.
+
+[Consumer contract](docs/PS-001/api/changes.md) ·
+[Provider sources and limitations](docs/payment-providers.md)
+
 ## Verification
 
 Use JDK 25 and run `mvn test` for the MVC and signature checks. To additionally
@@ -179,7 +190,11 @@ mvn -Dtrybit.test.base-url=http://localhost:18450/trybit/v2 package
 The simulation exercises both providers, including project-specific credentials,
 Heleket callback URLs, signed JSON and invoice ownership with a shared key.
 It also checks TryBit confirmation, USD mapping and upstream errors.
-Redis writes are mocked and their payload is asserted.
+Finance tests verify the same movement ID in HTTP and the Redis event for each
+provider and read the second TryBit page. Redis writes are mocked and their payload
+is asserted. The [saved Postman collection](postman/collections/payment-finance/)
+can also run against the packaged service backed by the same local simulation.
+[Local finance QA](docs/PS-001/testing/results.md)
 The separate `mvn -Dtrybit.live-check=true -Dtest=TrybitLiveApiTest test` check reads
 credentials from `.env` and creates **one new unpaid USD 1.00 invoice per run** at
 the real provider, then reads it back. It never pays an invoice or writes to Redis.

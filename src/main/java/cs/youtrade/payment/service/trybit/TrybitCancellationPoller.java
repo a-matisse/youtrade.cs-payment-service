@@ -62,7 +62,7 @@ public class TrybitCancellationPoller {
                 var invoices = endpoint.listInvoices(credentials, start, end, page * PAGE_SIZE, PAGE_SIZE);
                 for (var invoice : invoices) {
                     try {
-                        paymentService.processInvoice(project, invoice, CANCELLATIONS_ONLY);
+                        paymentService.processInvoice(project, credentials, invoice, CANCELLATIONS_ONLY);
                     } catch (RuntimeException e) {
                         log.warn("TryBit cancellation processing failed for project {} ({})",
                                 project, e.getClass().getSimpleName());

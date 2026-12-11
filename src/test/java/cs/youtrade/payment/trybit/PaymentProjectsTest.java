@@ -1,7 +1,7 @@
 package cs.youtrade.payment.trybit;
 
 import cs.youtrade.payment.config.PaymentProjects;
-import cs.youtrade.payment.controller.TopUpType;
+import cs.youtrade.payment.api.TopUpType;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;

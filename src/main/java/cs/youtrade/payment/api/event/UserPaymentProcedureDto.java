@@ -1,7 +1,8 @@
-package cs.youtrade.payment.controller.dto;
+package cs.youtrade.payment.api.event;
 
-import cs.youtrade.payment.controller.PaymentStatus;
-import cs.youtrade.payment.controller.TopUpType;
+import cs.youtrade.payment.api.PaymentStatus;
+import cs.youtrade.payment.api.TopUpType;
+import cs.youtrade.payment.api.finance.PaymentFinance;
 import lombok.Builder;
 import lombok.Value;
 
@@ -16,4 +17,6 @@ public class UserPaymentProcedureDto {
     TopUpType type;
     PaymentStatus status;
     String paidAt;
+    BigDecimal receivedAmountUsd;
+    PaymentFinance finance;
 }

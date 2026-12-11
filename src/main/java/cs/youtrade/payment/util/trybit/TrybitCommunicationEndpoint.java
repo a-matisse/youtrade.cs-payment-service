@@ -9,10 +9,6 @@ import cs.youtrade.payment.util.communication.YtSyncRestClient;
 import cs.youtrade.payment.util.trybit.dto.TrybitApiResponse;
 import cs.youtrade.payment.util.trybit.dto.TrybitInvoice;
 import jakarta.annotation.PreDestroy;
-import org.apache.hc.client5.http.config.RequestConfig;
-import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
-import org.apache.hc.client5.http.impl.classic.HttpClients;
-import org.apache.hc.core5.util.Timeout;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -26,21 +22,17 @@ import java.util.List;
 import java.util.Map;
 
 @Component
-public class TrybitCommunicationEndpoint {
-    private final CloseableHttpClient httpClient;
-    private final YtSyncRestClient client;
+public class TrybitCommunicationEndpoint implements AutoCloseable {
+    private static final DateTimeFormatter LIST_DATE = DateTimeFormatter.ofPattern("dd.MM.uuuu");
+    private static final String LIST_PATH = "/invoice/merchant/list";
+    private final YtSyncRestClient paymentClient;
+    private final YtSyncRestClient historyClient;
 
     public TrybitCommunicationEndpoint(
             @Value("${youtrade.payment.trybit.base-url}") String baseUrl
     ) {
-        this.httpClient = HttpClients.custom()
-                .disableAutomaticRetries()
-                .setDefaultRequestConfig(RequestConfig.custom()
-                        .setConnectionRequestTimeout(Timeout.ofSeconds(10))
-                        .setResponseTimeout(Timeout.ofSeconds(20))
-                        .build())
-                .build();
-        this.client = new YtSyncRestClient(baseUrl, httpClient);
+        this.paymentClient = YtSyncRestClient.forPayments(baseUrl);
+        this.historyClient = YtSyncRestClient.forHistory(baseUrl);
     }
 
     public TrybitInvoice createPayment(TrybitCredentials credentials, String id, BigDecimal amount) {
@@ -60,14 +52,30 @@ public class TrybitCommunicationEndpoint {
     }
 
     public List<TrybitInvoice> listInvoices(TrybitCredentials credentials, LocalDate start, LocalDate end, int offset, int limit) {
-        var format = DateTimeFormatter.ofPattern("dd.MM.uuuu");
-        return request(credentials, "/invoice/merchant/list", Map.of(
-                "start", start.format(format), "end", end.format(format),
-                "offset", offset, "limit", limit
-        ), new TypeToken<TrybitApiResponse<List<TrybitInvoice>>>() {});
+        return listInvoices(paymentClient, credentials, start, end, offset, limit).result();
+    }
+
+    public TrybitApiResponse<List<TrybitInvoice>> listInvoicePage(
+            TrybitCredentials credentials, LocalDate start, LocalDate end, int offset, int limit
+    ) {
+        return listInvoices(historyClient, credentials, start, end, offset, limit);
+    }
+
+    private TrybitApiResponse<List<TrybitInvoice>> listInvoices(
+            YtSyncRestClient client, TrybitCredentials credentials, LocalDate start, LocalDate end, int offset, int limit
+    ) {
+        return response(client, credentials, LIST_PATH, Map.of(
+                "start", start.format(LIST_DATE), "end", end.format(LIST_DATE), "offset", offset, "limit", limit
+        ), new TypeToken<>() {});
     }
 
     private <T> T request(TrybitCredentials credentials, String path, Object body, TypeToken<TrybitApiResponse<T>> type) {
+        return response(paymentClient, credentials, path, body, type).result();
+    }
+
+    private <T> TrybitApiResponse<T> response(
+            YtSyncRestClient client, TrybitCredentials credentials, String path, Object body, TypeToken<TrybitApiResponse<T>> type
+    ) {
         RestAnswer<TrybitApiResponse<T>> answer;
         try {
             answer = client.fetchFromApi(HttpMethod.POST, path,
@@ -80,11 +88,14 @@ public class TrybitCommunicationEndpoint {
                 || !"success".equals(response.status()) || response.result() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "TryBit API request failed");
         }
-        return response.result();
+        return response;
     }
 
     @PreDestroy
+    @Override
     public void close() throws IOException {
-        httpClient.close();
+        try (paymentClient; historyClient) {
+            // Each client owns its pool.
+        }
     }
 }

@@ -1,0 +1,30 @@
+$kind: http-request
+name: TryBit second page
+order: 3000
+method: GET
+url: '{{base_url}}/payment/finance/movements?project=lis-tm&from={{from}}&to={{to}}&cursor={{finance_cursor}}'
+queryParams:
+  - key: project
+    value: 'lis-tm'
+  - key: from
+    value: '{{from}}'
+  - key: to
+    value: '{{to}}'
+  - key: cursor
+    value: '{{finance_cursor}}'
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{finance_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Second TryBit page and end of period', () => {
+        pm.response.to.have.status(200);
+        const page = pm.response.json();
+        pm.expect(page.items[0].providerInvoiceId).to.eql('INV-FINANCE-101');
+        pm.expect(page.hasMore).to.eql(false);
+        pm.expect(page.nextCursor).to.be.a('string');
+      });

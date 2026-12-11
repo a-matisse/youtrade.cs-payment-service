@@ -13,6 +13,12 @@ spring:
 
 youtrade:
   payment:
+    finance:
+      cursor-secret: ${FINANCE_CURSOR_SECRET:}
+      tokens:
+        lis-tm: ${FINANCE_LIS_TM_TOKEN:}
+        twister-pay: ${FINANCE_TWISTER_PAY_TOKEN:}
+
     redis:
       stream:
         name: youtrade-payment

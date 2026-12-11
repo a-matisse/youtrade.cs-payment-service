@@ -1,6 +1,6 @@
 package cs.youtrade.payment.config;
 
-import cs.youtrade.payment.controller.TopUpType;
+import cs.youtrade.payment.api.TopUpType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpStatus;

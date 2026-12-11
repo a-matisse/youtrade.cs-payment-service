@@ -1,4 +1,4 @@
-package cs.youtrade.payment.controller;
+package cs.youtrade.payment.api;
 
 public enum PaymentStatus {
     PENDING,

@@ -2,6 +2,15 @@
 // These control routes are test-only; no provider credentials or real transfers are used.
 const http = require('http');
 const json = { 'Content-Type': 'application/json' };
+const financeInvoices = Array.from({ length: 101 }, (_, index) => ({
+  uuid: 'INV-FINANCE-' + (index + 1), order_id: 'finance-trybit-order-' + (index + 1),
+  created: '2024-02-29 10:00:00.000000', status: index === 0 || index === 100 ? 'overpaid' : 'created',
+  date_finished: '2024-02-29 10:10:00.000000', amount_usd: 10,
+  currency: { code: 'LTC', network: { code: 'litecoin' } },
+  amount_paid: '0.12', amount_paid_usd: '12', received: '0.11', received_usd: '11',
+  side_commission: 'client', side_commission_cc: 'merchant', service_fee: '0.01', service_fee_usd: '1',
+  tx_list: ['finance-transaction-trybit']
+}));
 
 http.createServer(async (req, res) => {
   const reply = (code, body) => { res.writeHead(code, json); res.end(JSON.stringify(body)); };
@@ -34,7 +43,9 @@ http.createServer(async (req, res) => {
           || !Number.isInteger(body.offset) || body.offset < 0 || !Number.isInteger(body.limit)
           || body.limit < 1 || body.limit > 100) return reply(400, { status: 'error' });
       const invoice = await pm.state.get(invoiceKey);
-      const items = invoice ? [invoice] : [];
+      const items = body.start === '29.02.2024' && body.end === '29.02.2024'
+        ? (shop === 'test-shop' ? financeInvoices : [])
+        : (invoice ? [invoice] : []);
       return reply(200, { status: 'success', result: items.slice(body.offset, body.offset + body.limit), all_count: items.length });
     }
     if (req.method === 'POST' && req.url === '/v2/invoice/merchant/info') {
@@ -45,7 +56,9 @@ http.createServer(async (req, res) => {
       if (failure === 'api-error') return reply(200, { status: 'error', result: {} });
       if (!Array.isArray(body.uuids)) return reply(400, { status: 'error' });
       const invoice = await pm.state.get(invoiceKey);
-      return reply(200, { status: 'success', result: invoice && body.uuids.includes(invoice.uuid) ? [invoice] : [] });
+      const items = shop === 'test-shop' ? financeInvoices.filter(x => body.uuids.includes(x.uuid)) : [];
+      if (invoice && body.uuids.includes(invoice.uuid)) items.push(invoice);
+      return reply(200, { status: 'success', result: items });
     }
     // Test control route: emulate confirmation without sending cryptocurrency.
     if (req.method === 'POST' && req.url === '/__control') {

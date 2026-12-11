@@ -1,17 +1,23 @@
 package cs.youtrade.payment.service.heleket;
 
 import com.google.gson.Gson;
-import cs.youtrade.payment.controller.PaymentStatus;
-import cs.youtrade.payment.controller.TopUpType;
-import cs.youtrade.payment.controller.dto.UserPaymentProcedureDto;
+import com.google.gson.JsonParser;
+import cs.youtrade.payment.config.PaymentProjects;
+import cs.youtrade.payment.api.PaymentStatus;
+import cs.youtrade.payment.api.TopUpType;
+import cs.youtrade.payment.api.event.UserPaymentProcedureDto;
 import cs.youtrade.payment.controller.heleket.dto.HeleketPaymentDto;
+import cs.youtrade.payment.util.finance.FinanceIdentity;
+import cs.youtrade.payment.util.gson.PaymentEventJson;
+import cs.youtrade.payment.finance.provider.HeleketFinanceMapper;
 import cs.youtrade.payment.util.gson.GsonConfig;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Map;
 
 @Service
@@ -20,35 +26,44 @@ public class HeleketPaymentService {
 
     private final RedisTemplate<String, String> redisTemplate;
     private final String redisStreamName;
+    private final PaymentProjects projects;
 
-    @Autowired
     public HeleketPaymentService(
             RedisTemplate<String, String> redisTemplate,
-            @Value("${youtrade.payment.redis.stream.name}") String redisStreamName
+            @Value("${youtrade.payment.redis.stream.name}") String redisStreamName,
+            PaymentProjects projects
     ) {
         this.redisTemplate = redisTemplate;
         this.redisStreamName = redisStreamName;
+        this.projects = projects;
     }
 
     public boolean proceed(String project, String jsonBody) {
-        // 1. Создание внутренней платежной информации на основе ответа
-        var payment = GSON.fromJson(jsonBody, HeleketPaymentDto.class);
+        var source = JsonParser.parseString(jsonBody).getAsJsonObject();
+        var payment = GSON.fromJson(source, HeleketPaymentDto.class);
+        PaymentStatus status = decidePaymentStatus(payment);
+        String account = FinanceIdentity.account(TopUpType.HELEKET, projects.heleket(project).merchantId());
+        var finance = HeleketFinanceMapper.map(project, account, source, Instant.now());
+        BigDecimal receivedUsd = null;
+        if (status == PaymentStatus.COMPLETED) {
+            receivedUsd = finance.receivedAmountUsd();
+        }
         UserPaymentProcedureDto ans = UserPaymentProcedureDto
                 .builder()
                 .project(project)
                 .id(payment.getOrderId())
                 .amount(payment.getAmount())
                 .type(TopUpType.HELEKET)
-                .status(decidePaymentStatus(payment))
+                .status(status)
+                .receivedAmountUsd(receivedUsd)
+                .finance(finance.details())
                 .build();
 
-        // 2. Отправка информации в redis-stream
-        String json = GSON.toJson(ans);
+        String json = PaymentEventJson.serialize(ans);
         MapRecord<String, String, String> record = MapRecord
                 .create(redisStreamName, Map.of("payload", json));
         redisTemplate.opsForStream().add(record);
 
-        // 3. Подтверждение успешности операции
         return true;
     }
 

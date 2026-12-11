@@ -4,6 +4,7 @@ sources:
   - https://doc.heleket.hk/methods/payments/payment-information
   - https://doc.heleket.hk/methods/payments/creating-invoice
   - https://doc.heleket.hk/methods/payments/webhook
+  - https://doc.heleket.hk/ru/methods/payments/payment-history
   - https://docs.trybit.com/api-reference-v2/authorization
   - https://docs.trybit.com/api-reference-v2/create-invoice
   - https://docs.trybit.com/api-reference-v2/invoice-information
@@ -15,8 +16,10 @@ scope:
   - Synthetic HS256 POSTBACKs exercise the MVC handler and real TrybitPaymentService.
   - Redis is mocked in these tests; stream payloads and lack of writes on rejection are asserted.
   - The fixture validates auth headers, shop_id, numeric USD amount, order_id and UUID lookup.
+  - PS-001 synthetic February 2024 invoices exercise the new finance HTTP API, a second TryBit page and the same movement IDs in both response and Redis payload.
 assumptions:
   - The fixture's control route represents invoice confirmation; it is not a TryBit API endpoint.
+  - The TryBit fixture treats limit as page size, following the existing local client convention. This is not evidence of live offset semantics.
   - Owner mock lookup was skipped because the installed CLI does not support postman status.
 observed:
   - On 2026-11-25, the local Postman CLI 1.73.0 run with working changes on 4ced21a accepted signed UTF-8 JSON POSTs to Heleket payment and payment/info. The fixture checked merchant, content type, the signature of slash-escaped JSON, and body length.
@@ -32,8 +35,12 @@ observed:
   - On 2026-11-28, the local contract test read date_finished from the TryBit invoice-info fixture and asserted ISO 8601 paidAt in the Redis payload. Overpayment scenarios for both providers confirmed that amount still represents the invoice amount.
   - Upstream 503, malformed JSON and API error responses returned 502 without Redis writes.
   - A separate opt-in live check created and read unpaid USD 1.00 invoice INV-SRDS4ITE.
+  - On 2026-12-11, PS-001 used the real local HTTP client against both payment list mocks. The request log showed TryBit offsets 0 and 100. The integration test asserted the same movement ID in the HTTP page and the mocked Redis record for each provider. The saved collection passed all five requests against the packaged application.
+  - On the PS-001 round-3 run, the Heleket fixture returned 503 then 200 for one ownership lookup and 503 twice for another. The service published one event only in the first case. An invoice-create request saw a single 503 without replay. All of these calls used synthetic invoices.
+  - Independent PS-001 QA on 2026-12-11 reproduced the local retry behavior and TryBit offsets 0 and 100, verified the unchanged movement IDs against mocked Redis events, and passed all five packaged-service collection checks. Evidence is in docs/PS-001/testing/results.md. This does not establish live provider behavior.
 unverified:
   - Actual provider webhook delivery, retry behavior and real blockchain payments.
   - The timezone of TryBit date_finished has not been verified against a live completed invoice. The service assumes UTC, as documented for other invoice timestamps.
   - Live Heleket behavior when two merchant UUIDs use the same payment API key, including the response for an invoice belonging to the other merchant.
   - New TRYBIT enum support and idempotency in the external Redis consumer.
+  - Live PS-001 account scope, nonzero TryBit offsets and correspondence of merchant credits with the providers' statements.

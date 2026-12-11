@@ -1,0 +1,346 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "YouTrade Payment Finance API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/payment/finance/movements": {
+      "get": {
+        "operationId": "listFinanceMovements",
+        "summary": "Read the current view of confirmed merchant credits",
+        "description": "Read-only. No payment is created or published. Results are grouped by configured provider and are not an immutable journal. Dates are inclusive UTC dates of invoice creation, up to 31 days.",
+        "security": [
+          {
+            "projectToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Configured payment project."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "First UTC date of invoice creation."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Last UTC date of invoice creation."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100
+            },
+            "description": "Maximum number of movements on a page."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Opaque signed cursor. Repeat the same project, dates and limit. Omit to restart the period."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of confirmed credits. An empty page with hasMore=true must be followed.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid project, dates, limit, or cursor. Restart the period for a stale cursor."
+          },
+          "401": {
+            "description": "Missing or invalid finance service token."
+          },
+          "403": {
+            "description": "Token valid for a different payment project."
+          },
+          "503": {
+            "description": "Finance or provider unavailable. Retry using the same cursor."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "projectToken": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "PositiveDecimal": {
+        "type": "string",
+        "pattern": "^(?:[1-9][0-9]*(?:\\.[0-9]+)?|0\\.[0-9]*[1-9][0-9]*)$"
+      },
+      "FinanceMoney": {
+        "type": "object",
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/PositiveDecimal"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9._-]{0,19}$"
+          },
+          "amountUsd": {
+            "$ref": "#/components/schemas/PositiveDecimal"
+          },
+          "valuationSource": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "dependentRequired": {
+          "amountUsd": [
+            "valuationSource"
+          ],
+          "valuationSource": [
+            "amountUsd"
+          ]
+        }
+      },
+      "PaymentFinance": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "observedAt",
+          "fees"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "providerInvoiceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "providerAccountId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sourceRef": {
+            "type": "string",
+            "minLength": 1
+          },
+          "providerStatus": {
+            "type": "string",
+            "minLength": 1
+          },
+          "isFinal": {
+            "type": "boolean"
+          },
+          "providerCreatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "network": {
+            "type": "string",
+            "minLength": 1
+          },
+          "transactionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "customerAmount": {
+            "$ref": "#/components/schemas/FinanceMoney"
+          },
+          "merchantAmount": {
+            "$ref": "#/components/schemas/FinanceMoney"
+          },
+          "fees": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FinanceMoney"
+            },
+            "description": "Null means unknown merchant fees. An empty array means no fees were charged to the merchant."
+          },
+          "conversion": {
+            "type": "object",
+            "required": [
+              "fromCurrency",
+              "toCurrency",
+              "rate"
+            ],
+            "properties": {
+              "fromCurrency": {
+                "type": "string",
+                "minLength": 1
+              },
+              "toCurrency": {
+                "type": "string",
+                "minLength": 1
+              },
+              "rate": {
+                "$ref": "#/components/schemas/PositiveDecimal"
+              }
+            }
+          },
+          "movementId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "const": "CREDIT"
+          },
+          "direction": {
+            "const": "IN"
+          }
+        },
+        "dependentRequired": {
+          "movementId": [
+            "providerInvoiceId",
+            "providerAccountId",
+            "sourceRef",
+            "merchantAmount",
+            "kind",
+            "direction"
+          ],
+          "kind": [
+            "movementId"
+          ],
+          "direction": [
+            "movementId"
+          ]
+        }
+      },
+      "FinancePage": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore",
+          "coverageFrom",
+          "observedAt"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/FinanceMovement"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "coverageFrom": {
+            "type": "null",
+            "description": "No archive coverage guarantee."
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "FinanceMovement": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PaymentFinance"
+          },
+          {
+            "type": "object",
+            "required": [
+              "project",
+              "invoiceId",
+              "provider",
+              "providerInvoiceId",
+              "providerAccountId",
+              "sourceRef",
+              "movementId",
+              "kind",
+              "direction",
+              "merchantAmount"
+            ],
+            "properties": {
+              "project": {
+                "type": "string",
+                "minLength": 1
+              },
+              "invoiceId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "provider": {
+                "enum": [
+                  "HELEKET",
+                  "TRYBIT"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

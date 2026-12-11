@@ -1,0 +1,9 @@
+# PS-001 · Независимый локальный QA
+
+**Локальный QA пройден.** В проверенном рабочем дереве на основе `f1c7222e752ea3207393c7461e63064819d0ab5c` с симуляцией Heleket и TryBit прошли 67 из 68 тестов, без падений и ошибок. Пропущен только `TrybitLiveApiTest`, создающий реальный инвойс. Пять проверок Postman прошли на собранном JAR. [Отчёт QA](../testing/results.md) (раздел «Независимый локальный QA после review-4»).
+
+- Проверены неизменность `movementId` в HTTP и событии Redis для обоих провайдеров, вторая страница TryBit, повтор проверки Heleket при `503` без повторного создания инвойса. [XML интеграции](../../../target/ps001-independent-qa-20261211/work/target/surefire-reports/TEST-cs.youtrade.payment.trybit.TrybitApiContractTest.xml).
+- Проверены изоляция пула платежей, обработка пустого тела с повтором по прежнему курсору, схема старых событий Telegram Stars и изоляция проектов. [HTTP регрессии](../../../target/ps001-independent-qa-20261211/work/target/surefire-reports/TEST-cs.youtrade.payment.finance.FinanceProviderHttpTest.xml) · [Схемы](../../../target/ps001-independent-qa-20261211/work/target/surefire-reports/TEST-cs.youtrade.payment.finance.FinanceSchemaContractTest.xml) · [Курсоры и доступ](../../../target/ps001-independent-qa-20261211/work/target/surefire-reports/TEST-cs.youtrade.payment.finance.FinanceControllerTest.xml).
+- Отказ доступа к `java.security` при разрешении пути Windows устранён для прогона временным диском `subst` над копией JDK в рабочей области. Права доступа не менялись. Рецепт закреплён в [AGENTS.md](../../../AGENTS.md) (раздел «Если JVM не может разрешить путь к `java.security`»). Рабочий код, тесты и сборка не менялись.
+
+Боевые провайдеры, настоящий Redis и действующие читатели потока не проверялись. Перед боевым включением остаются проверки реальной второй страницы TryBit и совместимости потребителей Redis. [План](../architecture/plan.md) (критерии приёмки).

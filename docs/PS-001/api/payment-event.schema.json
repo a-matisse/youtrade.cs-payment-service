@@ -1,0 +1,297 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "youtrade-payment payload",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "status",
+    "amount"
+  ],
+  "properties": {
+    "project": {
+      "type": "string",
+      "minLength": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "PENDING",
+        "COMPLETED",
+        "CANCELLED"
+      ]
+    },
+    "amount": {
+      "type": "number",
+      "description": "The unit depends on the event type. Provider invoices use USD and Telegram uses Stars."
+    },
+    "receivedAmountUsd": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "USD amount actually paid by the customer, before merchant fees."
+    },
+    "paidAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "finance": {
+      "$ref": "#/$defs/finance"
+    }
+  },
+  "oneOf": [
+    {
+      "title": "Payment service and legacy USD events",
+      "properties": {
+        "type": {
+          "enum": [
+            "HELEKET",
+            "TRYBIT",
+            "MANUAL"
+          ]
+        },
+        "amount": {
+          "description": "Original invoiced amount in USD."
+        }
+      },
+      "dependentRequired": {
+        "finance": [
+          "project"
+        ],
+        "receivedAmountUsd": [
+          "project"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "not": {
+                  "const": "COMPLETED"
+                }
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "receivedAmountUsd"
+                  ]
+                },
+                {
+                  "required": [
+                    "paidAt"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Legacy Telegram Stars payment",
+      "properties": {
+        "type": {
+          "const": "TELEGRAM"
+        },
+        "status": {
+          "const": "COMPLETED"
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Total payment in Telegram Stars, not USD."
+        }
+      },
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "receivedAmountUsd"
+            ]
+          },
+          {
+            "required": [
+              "paidAt"
+            ]
+          },
+          {
+            "required": [
+              "finance"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "positiveDecimal": {
+      "type": "string",
+      "pattern": "^(?:[1-9][0-9]*(?:\\.[0-9]+)?|0\\.[0-9]*[1-9][0-9]*)$"
+    },
+    "money": {
+      "type": "object",
+      "required": [
+        "amount",
+        "currency"
+      ],
+      "properties": {
+        "amount": {
+          "$ref": "#/$defs/positiveDecimal"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z0-9][A-Z0-9._-]{0,19}$"
+        },
+        "amountUsd": {
+          "$ref": "#/$defs/positiveDecimal"
+        },
+        "valuationSource": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "dependentRequired": {
+        "amountUsd": [
+          "valuationSource"
+        ],
+        "valuationSource": [
+          "amountUsd"
+        ]
+      }
+    },
+    "finance": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "observedAt",
+        "fees"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "observedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "providerInvoiceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "providerAccountId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "providerStatus": {
+          "type": "string",
+          "minLength": 1
+        },
+        "isFinal": {
+          "type": "boolean"
+        },
+        "providerCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "network": {
+          "type": "string",
+          "minLength": 1
+        },
+        "transactionIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "customerAmount": {
+          "$ref": "#/$defs/money"
+        },
+        "merchantAmount": {
+          "$ref": "#/$defs/money"
+        },
+        "fees": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/money"
+          },
+          "description": "Null means unknown merchant fees. An empty array means no fees were charged to the merchant."
+        },
+        "conversion": {
+          "type": "object",
+          "required": [
+            "fromCurrency",
+            "toCurrency",
+            "rate"
+          ],
+          "properties": {
+            "fromCurrency": {
+              "type": "string",
+              "minLength": 1
+            },
+            "toCurrency": {
+              "type": "string",
+              "minLength": 1
+            },
+            "rate": {
+              "$ref": "#/$defs/positiveDecimal"
+            }
+          }
+        },
+        "movementId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "const": "CREDIT"
+        },
+        "direction": {
+          "const": "IN"
+        }
+      },
+      "dependentRequired": {
+        "movementId": [
+          "providerInvoiceId",
+          "providerAccountId",
+          "sourceRef",
+          "merchantAmount",
+          "kind",
+          "direction"
+        ],
+        "kind": [
+          "movementId"
+        ],
+        "direction": [
+          "movementId"
+        ]
+      }
+    }
+  }
+}

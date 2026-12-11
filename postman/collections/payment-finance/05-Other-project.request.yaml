@@ -1,0 +1,22 @@
+$kind: http-request
+name: Other project
+order: 5000
+method: GET
+url: '{{base_url}}/payment/finance/movements?project=twister-pay&from={{from}}&to={{to}}'
+queryParams:
+  - key: project
+    value: 'twister-pay'
+  - key: from
+    value: '{{from}}'
+  - key: to
+    value: '{{to}}'
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{finance_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('A different project cannot be queried', () => pm.response.to.have.status(403));

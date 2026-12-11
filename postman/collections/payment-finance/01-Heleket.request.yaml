@@ -1,0 +1,31 @@
+$kind: http-request
+name: Heleket credit
+order: 1000
+method: GET
+url: '{{base_url}}/payment/finance/movements?project=lis-tm&from={{from}}&to={{to}}'
+queryParams:
+  - key: project
+    value: 'lis-tm'
+  - key: from
+    value: '{{from}}'
+  - key: to
+    value: '{{to}}'
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{finance_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Heleket credit and distinct customer amount', () => {
+        pm.response.to.have.status(200);
+        const page = pm.response.json();
+        pm.expect(page.coverageFrom).to.eql(null);
+        pm.expect(page.hasMore).to.eql(true);
+        pm.expect(page.items[0].providerInvoiceId).to.eql('e73ad92d-cfaf-457b-a055-cbfeab57f815');
+        pm.expect(page.items[0].merchantAmount).to.eql({ amount: '10.5', currency: 'USDC' });
+        pm.expect(page.items[0].customerAmount.amountUsd).to.eql('11');
+        pm.collectionVariables.set('finance_cursor', page.nextCursor);
+      });

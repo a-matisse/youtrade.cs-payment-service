@@ -1,4 +1,4 @@
-package cs.youtrade.payment.controller.heleket.dto;
+package cs.youtrade.payment.util.heleket.dto;
 
 import com.google.gson.annotations.SerializedName;
 import lombok.Builder;
