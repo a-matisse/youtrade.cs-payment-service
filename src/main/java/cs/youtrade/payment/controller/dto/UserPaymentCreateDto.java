@@ -1,6 +1,6 @@
 package cs.youtrade.payment.controller.dto;
 
-import cs.youtrade.payment.controller.TopUpType;
+import cs.youtrade.payment.api.TopUpType;
 import lombok.Builder;
 import lombok.Value;
 

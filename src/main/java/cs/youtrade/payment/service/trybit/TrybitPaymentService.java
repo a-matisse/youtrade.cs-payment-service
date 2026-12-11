@@ -1,14 +1,15 @@
 package cs.youtrade.payment.service.trybit;
 
-import com.google.gson.Gson;
 import cs.youtrade.payment.config.PaymentProjects;
 import cs.youtrade.payment.config.TrybitCredentials;
-import cs.youtrade.payment.controller.PaymentStatus;
-import cs.youtrade.payment.controller.TopUpType;
+import cs.youtrade.payment.api.PaymentStatus;
+import cs.youtrade.payment.api.TopUpType;
 import cs.youtrade.payment.controller.dto.UserPaymentCreateDto;
-import cs.youtrade.payment.controller.dto.UserPaymentProcedureDto;
+import cs.youtrade.payment.api.event.UserPaymentProcedureDto;
 import cs.youtrade.payment.controller.trybit.dto.TrybitNotificationDto;
-import cs.youtrade.payment.util.gson.GsonConfig;
+import cs.youtrade.payment.util.finance.FinanceIdentity;
+import cs.youtrade.payment.util.gson.PaymentEventJson;
+import cs.youtrade.payment.finance.provider.TrybitFinanceMapper;
 import cs.youtrade.payment.util.trybit.TrybitCommunicationEndpoint;
 import cs.youtrade.payment.util.trybit.dto.TrybitInvoice;
 import lombok.extern.log4j.Log4j2;
@@ -22,9 +23,6 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeParseException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -44,7 +42,6 @@ public class TrybitPaymentService {
         CANCELLATIONS_ONLY
     }
 
-    private static final Gson GSON = GsonConfig.createGson();
     private static final Map<String, PaymentStatus> INVOICE_STATUSES = Map.of(
             "paid", PaymentStatus.COMPLETED,
             "overpaid", PaymentStatus.COMPLETED,
@@ -92,7 +89,7 @@ public class TrybitPaymentService {
             return NotificationResult.EMPTY_ORDER_ID;
         }
         var invoice = loadVerifiedInvoice(notification, credentials);
-        processInvoice(name, invoice, InvoiceProcessingMode.ALL_STATUSES);
+        processInvoice(name, credentials, invoice, InvoiceProcessingMode.ALL_STATUSES);
         return NotificationResult.PROCESSED;
     }
 
@@ -109,9 +106,18 @@ public class TrybitPaymentService {
         if (!shouldProcessInvoice(invoice, mode)) {
             return;
         }
+        processInvoice(project, projects.trybit(project), invoice, mode);
+    }
+
+    public void processInvoice(String project, TrybitCredentials credentials, TrybitInvoice invoice,
+                               InvoiceProcessingMode mode) {
+        if (!shouldProcessInvoice(invoice, mode)) {
+            return;
+        }
         validateInvoice(invoice);
         PaymentStatus status = decidePaymentStatus(invoice.status());
-        publishInvoice(project, invoice, status);
+        String account = FinanceIdentity.account(TopUpType.TRYBIT, credentials.shopId());
+        publishInvoice(project, account, invoice, status);
     }
 
     private void validateNotification(TrybitNotificationDto notification, String secret) {
@@ -161,49 +167,46 @@ public class TrybitPaymentService {
         return status;
     }
 
-    private void publishInvoice(String project, TrybitInvoice invoice, PaymentStatus status) {
+    private void publishInvoice(String project, String account, TrybitInvoice invoice, PaymentStatus status) {
         if (status == PaymentStatus.CANCELLED) {
-            publishCancellation(project, invoice);
+            publishCancellation(project, account, invoice);
         } else {
-            publishEvent(project, invoice, status);
+            publishEvent(project, account, invoice, status);
         }
     }
 
-    private void publishCancellation(String project, TrybitInvoice invoice) {
+    private void publishCancellation(String project, String account, TrybitInvoice invoice) {
         // The cache only deduplicates cancellation events in this process. The Redis
         // consumer must remain idempotent across restarts and service instances.
         Instant now = Instant.now();
         Instant cutoff = now.minus(Duration.ofDays(3));
         publishedCancellations.entrySet().removeIf(entry -> entry.getValue().isBefore(cutoff));
         publishedCancellations.computeIfAbsent(project + ":" + invoice.uuid(), key -> {
-            publishEvent(project, invoice, PaymentStatus.CANCELLED);
+            publishEvent(project, account, invoice, PaymentStatus.CANCELLED);
             log.info("Published TryBit cancellation for project {} and invoice {}", project, invoice.uuid());
             return now;
         });
     }
 
-    private void publishEvent(String project, TrybitInvoice invoice, PaymentStatus status) {
-        String paidAt = status == PaymentStatus.COMPLETED ? parsePaidAt(invoice) : null;
+    private void publishEvent(String project, String account, TrybitInvoice invoice, PaymentStatus status) {
+        var finance = TrybitFinanceMapper.map(project, account, invoice, Instant.now());
+        String paidAt = null;
+        BigDecimal receivedUsd = null;
+        if (status == PaymentStatus.COMPLETED) {
+            paidAt = finance.details().occurredAt();
+            receivedUsd = finance.receivedAmountUsd();
+            if (paidAt == null && invoice.dateFinished() != null && !invoice.dateFinished().isBlank()) {
+                log.warn("Invalid TryBit completion time for invoice {}", invoice.uuid());
+            }
+        }
         var event = UserPaymentProcedureDto.builder()
                 .project(project).id(invoice.orderId()).amount(invoice.amountUsd())
-                .type(TopUpType.TRYBIT).status(status).paidAt(paidAt).build();
+                .type(TopUpType.TRYBIT).status(status).paidAt(paidAt)
+                .receivedAmountUsd(receivedUsd).finance(finance.details()).build();
         MapRecord<String, String, String> record = MapRecord.create(redisStreamName,
-                Map.of("payload", GSON.toJson(event)));
+                Map.of("payload", PaymentEventJson.serialize(event)));
         if (redisTemplate.opsForStream().add(record) == null) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Payment event was not published");
-        }
-    }
-
-    private String parsePaidAt(TrybitInvoice invoice) {
-        String dateFinished = invoice.dateFinished();
-        if (dateFinished == null || dateFinished.isBlank()) {
-            return null;
-        }
-        try {
-            return LocalDateTime.parse(dateFinished.strip().replace(' ', 'T')).toInstant(ZoneOffset.UTC).toString();
-        } catch (DateTimeParseException e) {
-            log.warn("Invalid TryBit completion time for invoice {}", invoice.uuid());
-            return null;
         }
     }
 

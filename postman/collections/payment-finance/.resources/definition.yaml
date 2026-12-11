@@ -1,0 +1,7 @@
+$kind: collection
+name: PS-001 Payment Finance
+description: Read-only checks against the local payment service and provider simulation.
+variables:
+  base_url: 'http://127.0.0.1:18451'
+  from: '2024-02-29'
+  to: '2024-02-29'

@@ -1,5 +1,6 @@
 package cs.youtrade.payment.controller;
 
+import cs.youtrade.payment.api.TopUpType;
 import cs.youtrade.payment.config.PaymentProjects;
 import cs.youtrade.payment.controller.dto.UserPaymentCreateDto;
 import cs.youtrade.payment.util.heleket.HeleketCommunicationEndpoint;

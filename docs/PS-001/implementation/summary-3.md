@@ -1,0 +1,8 @@
+# PS-001 · Исправления после ревью, раунд 3
+
+Ветка `PS-001`, SHA основы и HEAD `f1c7222e752ea3207393c7461e63064819d0ab5c`. Исправлены два замечания [review-2](review-2.md) (раздел «Замечания»). Проверяемая версия — рабочий diff `git diff HEAD` и новые файлы из `git ls-files --others --exclude-standard`, без ранее начатого `docs/main/`. Коммита нет.
+
+1. Клиент Heleket допускает один повтор только для read-only `POST /payment/info` при ответе `429` или `503`. Политика не переотправляет создание и не применяется к отдельному клиенту сверки. Сценарии `503 → 200` и `503 → 503` подтвердили, соответственно, единственную публикацию и `502` без публикации. [Настройка клиента](../../../src/main/java/cs/youtrade/payment/util/heleket/HeleketCommunicationEndpoint.java) (стр. 35–49) · [Политика повтора](../../../src/main/java/cs/youtrade/payment/util/communication/ReadOnlyPostRetryStrategy.java) (стр. 12–30) · [Регрессии](../../../src/test/java/cs/youtrade/payment/trybit/TrybitApiContractTest.java) (тесты повтора и создания).
+2. `TopUpType`, `PaymentStatus`, финансовая модель и DTO события теперь принадлежат общему `api`. Сериализатор лежит в `util.gson`, а DTO ответа Heleket — рядом с клиентом провайдера. Форматы HTTP и Redis не менялись. [DTO события](../../../src/main/java/cs/youtrade/payment/api/event/UserPaymentProcedureDto.java) · [Модель](../../../src/main/java/cs/youtrade/payment/api/finance/PaymentFinance.java) · [Проверка зависимостей](../testing/results.md) (раздел «Повтор после review-2»).
+
+Следующий шаг — независимая проверка этих исправлений. Ограничения боевого включения из предыдущего раунда сохраняются. [Тестирование](../testing/results.md).
