@@ -3,6 +3,7 @@ package cs.youtrade.payment.finance.provider;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import cs.youtrade.payment.api.finance.FinanceMoney;
+import cs.youtrade.payment.util.gson.JsonFields;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
@@ -25,18 +26,7 @@ public final class FinanceFields {
     private static final Pattern CURRENCY_CODE = Pattern.compile("[A-Z0-9][A-Z0-9._-]{0,19}");
 
     public static String text(JsonObject object, String field) {
-        return text(object.get(field));
-    }
-
-    private static String text(JsonElement element) {
-        if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
-            return null;
-        }
-        String value = element.getAsString();
-        if (value.isBlank() || value.length() > MAX_TEXT_LENGTH || value.chars().anyMatch(Character::isISOControl)) {
-            return null;
-        }
-        return value;
+        return JsonFields.text(object, field, MAX_TEXT_LENGTH);
     }
 
     public static String id(JsonObject object, String field) {
@@ -64,24 +54,12 @@ public final class FinanceFields {
     }
 
     public static BigDecimal decimal(JsonObject object, String field) {
-        JsonElement element = object.get(field);
-        if (element == null || !element.isJsonPrimitive() || element.getAsJsonPrimitive().isBoolean()) {
+        var amount = JsonFields.decimal(object, field, MAX_TEXT_LENGTH);
+        if (amount == null || amount.precision() > MAX_DECIMAL_PRECISION || amount.scale() > MAX_DECIMAL_SCALE
+                || (long) amount.precision() - amount.scale() > MAX_INTEGER_DIGITS) {
             return null;
         }
-        String value = element.getAsString();
-        if (value.length() > MAX_TEXT_LENGTH) {
-            return null;
-        }
-        try {
-            BigDecimal result = new BigDecimal(value);
-            if (result.precision() <= MAX_DECIMAL_PRECISION && result.scale() <= MAX_DECIMAL_SCALE
-                    && (long) result.precision() - result.scale() <= MAX_INTEGER_DIGITS) {
-                return result;
-            }
-        } catch (NumberFormatException ignored) {
-            // Invalid optional provider data cannot invalidate a legacy payment event.
-        }
-        return null;
+        return amount;
     }
 
     public static BigDecimal positive(JsonObject object, String field) {
@@ -96,10 +74,7 @@ public final class FinanceFields {
         if (amount == null || amount.signum() <= 0 || !isCurrency(currency)) {
             return null;
         }
-        if (usd != null) {
-            return new FinanceMoney(plain(amount), currency, plain(usd), source);
-        }
-        return new FinanceMoney(plain(amount), currency, null, null);
+        return FinanceMoney.fromAmounts(amount, currency, usd, source);
     }
 
     public static FinanceMoney customer(BigDecimal amount, String currency, BigDecimal usd, String source) {
@@ -116,17 +91,6 @@ public final class FinanceFields {
 
     public static String plain(BigDecimal amount) {
         return amount.stripTrailingZeros().toPlainString();
-    }
-
-    public static Instant instant(String value) {
-        if (value == null) {
-            return null;
-        }
-        try {
-            return Instant.parse(value);
-        } catch (DateTimeException ignored) {
-            return null;
-        }
     }
 
     public static Instant trybitTime(String value) {
@@ -166,7 +130,7 @@ public final class FinanceFields {
         }
         var ids = new LinkedHashSet<String>();
         for (JsonElement item : element.getAsJsonArray()) {
-            String id = text(item);
+            String id = JsonFields.text(item, MAX_TEXT_LENGTH);
             if (id != null) {
                 ids.add(id);
             }

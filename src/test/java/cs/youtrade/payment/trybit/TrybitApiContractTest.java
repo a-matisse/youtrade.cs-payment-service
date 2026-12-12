@@ -140,8 +140,8 @@ class TrybitApiContractTest {
 
     private static PaymentProjects sharedHeleketProjects() {
         return new PaymentProjects(new PaymentProjectProperties(
-                new PaymentProject(new HeleketCredentials(TrybitTestProjects.PRIMARY_HELEKET.merchantId(), null), null),
-                new PaymentProject(new HeleketCredentials(TrybitTestProjects.OTHER_HELEKET.merchantId(), null), null)),
+                new PaymentProject(new HeleketCredentials(TrybitTestProjects.PRIMARY_HELEKET.merchantId(), null), null, null),
+                new PaymentProject(new HeleketCredentials(TrybitTestProjects.OTHER_HELEKET.merchantId(), null), null, null)),
                 SHARED_HELEKET_KEY);
     }
 

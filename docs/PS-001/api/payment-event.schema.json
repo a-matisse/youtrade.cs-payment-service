@@ -98,6 +98,57 @@
       ]
     },
     {
+      "title": "Platega payment with locked accounting amount",
+      "required": ["project", "finance"],
+      "properties": {
+        "type": { "const": "PLATEGA" },
+        "amount": {
+          "exclusiveMinimum": 0,
+          "description": "Accounting USD amount based on the locked RUB-to-USDT quote and nominal parity."
+        },
+        "status": { "enum": ["COMPLETED", "CANCELLED"] },
+        "paidAt": {
+          "description": "Time the first successfully processed CONFIRMED callback was received, not the bank payment time."
+        },
+        "finance": {
+          "required": ["providerInvoiceId"],
+          "not": {
+            "anyOf": [
+              { "required": ["merchantAmount"] },
+              { "required": ["movementId"] }
+            ]
+          }
+        }
+      },
+      "not": { "required": ["receivedAmountUsd"] },
+      "if": { "properties": { "status": { "const": "COMPLETED" } } },
+      "then": {
+        "required": ["paidAt"],
+        "properties": {
+          "finance": {
+            "required": ["customerAmount"],
+            "properties": {
+              "customerAmount": {
+                "required": ["currency", "amountUsd", "valuationSource"],
+                "properties": {
+                  "currency": { "const": "RUB" },
+                  "valuationSource": { "const": "PLATEGA.RUB_USDT_PARITY" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "not": { "required": ["paidAt"] },
+        "properties": {
+          "finance": {
+            "not": { "required": ["customerAmount"] }
+          }
+        }
+      }
+    },
+    {
       "title": "Legacy Telegram Stars payment",
       "properties": {
         "type": {

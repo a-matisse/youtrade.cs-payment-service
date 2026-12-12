@@ -1,11 +1,12 @@
 # Каталог платёжных провайдеров
 
-Единый контракт для потребителей — [API сверки](PS-001/api/finance.openapi.json) и [JSON Schema события Redis](PS-001/api/payment-event.schema.json). В коде адаптеры провайдеров реализуют `FinanceProvider` и преобразуют подтверждённые данные в общую модель `PaymentFinance`. Обработчики вебхуков используют то же сопоставление полей. Проект оплаты, доступность и реквизиты определяет `PaymentProjects`.
+Единый контракт для потребителей — [API сверки](PS-001/api/finance.openapi.json) и [JSON Schema события Redis](PS-001/api/payment-event.schema.json). Адаптеры источников сверки реализуют `FinanceProvider`. Подтверждённые поля вебхуков и сверки преобразуются в общую модель `PaymentFinance`. Проект оплаты, доступность и реквизиты определяет `PaymentProjects`.
 
 | Провайдер | Контракт и ограничения источника | Проверяемые примеры |
 | --- | --- | --- |
 | Heleket | [Сопоставление Heleket](PS-001/api/providers/heleket.md) | [Локальная фикстура](../postman/mocks/heleket/default.js) |
 | TryBit | [Сопоставление TryBit](PS-001/api/providers/trybit.md) | [Локальная фикстура](../postman/mocks/trybit/default.js) |
+| Platega | [Сопоставление Platega](PS-004/api/providers/platega.md) | [Локальный HTTP-сценарий](../src/test/java/cs/youtrade/payment/platega/PlategaHttpContractTest.java) |
 
 Для новой площадки добавьте адаптер и документ в `docs/<ветка>/api/providers/`. Укажите официальный источник и дату проверки, маршруты и авторизацию, пагинацию и ошибки, точное сопоставление полей с валютами, единицами и временем, обезличенные примеры и неподтверждённые допущения. Добавьте ссылку сюда и тесты для HTTP и Redis. Не публикуйте сырые ответы провайдера, реквизиты доступа и данные плательщика.
 

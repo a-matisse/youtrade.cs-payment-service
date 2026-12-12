@@ -73,6 +73,45 @@ public class FinanceSchemaContractTest {
                 """);
     }
 
+    @Test
+    void plategaSchemaDistinguishesLockedValuationFromAnActualMerchantCredit() throws Exception {
+        var schema = redisSchema();
+        var example = """
+                {"project":"lis-tm","id":"order","amount":10.50,"type":"PLATEGA","status":"COMPLETED",
+                 "paidAt":"2026-12-11T08:30:00Z",
+                 "finance":{"schemaVersion":1,"observedAt":"2026-12-11T08:30:00Z","fees":null,
+                            "providerInvoiceId":"transaction",
+                            "customerAmount":{"amount":"1000","currency":"RUB","amountUsd":"10.5",
+                                              "valuationSource":"PLATEGA.RUB_USDT_PARITY"}}}
+                """;
+        assertValid(schema, example);
+        assertInvalid(schema, example.replace("\"currency\":\"RUB\"", "\"currency\":\"USD\""));
+        assertInvalid(schema, example.replace(",\"amountUsd\":\"10.5\"", ""));
+        assertInvalid(schema, example.replaceFirst(",\\s*\"valuationSource\":\"PLATEGA.RUB_USDT_PARITY\"", ""));
+        assertInvalid(schema, example.replace("PLATEGA.RUB_USDT_PARITY", "TRYBIT.received_usd"));
+        assertInvalid(schema, example.replace("\"amount\":10.50,", "\"amount\":10.50,\"receivedAmountUsd\":10.50,"));
+        assertInvalid(schema, example.replace("\"providerInvoiceId\":\"transaction\",",
+                "\"providerInvoiceId\":\"transaction\",\"merchantAmount\":{\"amount\":\"10.5\",\"currency\":\"USDT\"},"));
+    }
+
+    @Test
+    void plategaCancellationHasNoConfirmedCustomerAmount() throws Exception {
+        var schema = redisSchema();
+        var cancelled = """
+                {"project":"lis-tm","id":"order","amount":10.50,"type":"PLATEGA","status":"CANCELLED",
+                 "finance":{"schemaVersion":1,"observedAt":"2026-12-11T08:30:00Z","fees":null,
+                            "providerInvoiceId":"transaction"}}
+                """;
+        assertValid(schema, cancelled);
+        assertInvalid(schema, cancelled.replace("\"providerInvoiceId\":\"transaction\"", """
+                "providerInvoiceId":"transaction","customerAmount":{"amount":"10.5","currency":"USD"}
+                """));
+        assertInvalid(schema, cancelled.replace("\"providerInvoiceId\":\"transaction\"", """
+                "providerInvoiceId":"transaction","customerAmount":{"amount":"1000","currency":"RUB","amountUsd":"10.5",
+                                                                   "valuationSource":"PLATEGA.RUB_USDT_PARITY"}
+                """));
+    }
+
     private static JsonSchema redisSchema() throws Exception {
         var schema = JSON.readTree(CONTRACTS.resolve("payment-event.schema.json").toFile());
         return JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012).getSchema(schema);

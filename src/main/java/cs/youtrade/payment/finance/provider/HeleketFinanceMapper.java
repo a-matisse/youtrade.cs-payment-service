@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.List;
 
 import static cs.youtrade.payment.finance.provider.FinanceFields.*;
+import static cs.youtrade.payment.util.gson.JsonFields.instant;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class HeleketFinanceMapper {

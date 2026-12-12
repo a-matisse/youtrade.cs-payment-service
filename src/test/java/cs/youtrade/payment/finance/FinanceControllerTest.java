@@ -51,8 +51,8 @@ public class FinanceControllerTest {
     void setUp() {
         heleket = mock(HeleketCommunicationEndpoint.class);
         trybit = mock(TrybitCommunicationEndpoint.class);
-        var second = new PaymentProject(new HeleketCredentials("other-merchant", "other-key"), null);
-        var projects = new PaymentProjects(new PaymentProjectProperties(new PaymentProject(HELEKET, TRYBIT), second), "");
+        var second = new PaymentProject(new HeleketCredentials("other-merchant", "other-key"), null, null);
+        var projects = new PaymentProjects(new PaymentProjectProperties(new PaymentProject(HELEKET, TRYBIT, null), second), "");
         var config = new FinanceProperties(Map.of(PROJECT, "test-first-project", "twister-pay", "test-second-project"),
                 "local-test-separate-cursor-secret-123456789");
         var providers = List.of(new TrybitFinanceProvider(trybit, projects), new HeleketFinanceProvider(heleket, projects));

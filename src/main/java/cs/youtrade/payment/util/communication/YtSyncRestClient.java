@@ -42,6 +42,11 @@ public class YtSyncRestClient implements AutoCloseable {
         return new YtSyncRestClient(baseUrl, client);
     }
 
+    public static YtSyncRestClient forPaymentsWithoutRedirects(String baseUrl) {
+        var client = providerClient(PAYMENT_LEASE_TIMEOUT).disableAutomaticRetries().disableRedirectHandling().build();
+        return new YtSyncRestClient(baseUrl, client);
+    }
+
     public static YtSyncRestClient forPayments(String baseUrl, HttpRequestRetryStrategy retryStrategy) {
         var client = providerClient(PAYMENT_LEASE_TIMEOUT).setRetryStrategy(retryStrategy).build();
         return new YtSyncRestClient(baseUrl, client);

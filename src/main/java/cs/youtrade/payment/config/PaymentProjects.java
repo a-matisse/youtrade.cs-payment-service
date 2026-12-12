@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 import static cs.youtrade.payment.config.PaymentProjectProperties.LIS_TM;
 import static cs.youtrade.payment.config.PaymentProjectProperties.TWISTER_PAY;
@@ -33,7 +34,7 @@ public class PaymentProjects {
 
     private static PaymentProject enabledProviders(PaymentProject project, String sharedHeleketKey) {
         if (project == null) {
-            return new PaymentProject(null, null);
+            return new PaymentProject(null, null, null);
         }
         var heleket = project.heleket();
         if (heleket != null && (heleket.apiKey() == null || heleket.apiKey().isBlank())) {
@@ -41,7 +42,8 @@ public class PaymentProjects {
         }
         return new PaymentProject(
                 heleket != null && heleket.configured() ? heleket : null,
-                project.trybit() != null && project.trybit().configured() ? project.trybit() : null);
+                project.trybit() != null && project.trybit().configured() ? project.trybit() : null,
+                project.platega() != null && project.platega().configured() ? project.platega() : null);
     }
 
     public HeleketCredentials heleket(String project) {
@@ -69,7 +71,22 @@ public class PaymentProjects {
         if (configured.trybit() != null) {
             methods.add(TopUpType.TRYBIT);
         }
+        if (configured.platega() != null && configured.platega().paymentConfigured()) {
+            methods.add(TopUpType.PLATEGA);
+        }
         return List.copyOf(methods);
+    }
+
+    public PlategaCredentials platega(String project) {
+        var credentials = requireProject(project).platega();
+        if (credentials == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Platega is not configured for this project");
+        }
+        return credentials;
+    }
+
+    public void validateProject(String project) {
+        requireProject(project);
     }
 
     public Set<String> names() {
@@ -104,6 +121,8 @@ public class PaymentProjects {
         Set<String> shopIds = new HashSet<>();
         Set<String> trybitKeys = new HashSet<>();
         Set<String> trybitSecrets = new HashSet<>();
+        Set<UUID> plategaMerchants = new HashSet<>();
+        Set<String> plategaSecrets = new HashSet<>();
         for (var project : projects.values()) {
             var heleket = project.heleket();
             if (heleket != null && !merchantIds.add(heleket.merchantId().toLowerCase(Locale.ROOT))) {
@@ -113,6 +132,13 @@ public class PaymentProjects {
             if (trybit != null && (!shopIds.add(trybit.shopId()) || !trybitKeys.add(trybit.apiKey())
                     || !trybitSecrets.add(trybit.secretKey()))) {
                 throw new IllegalArgumentException("TryBit credentials must be distinct for each payment project");
+            }
+            var platega = project.platega();
+            if (platega != null && !plategaMerchants.add(platega.merchantId())) {
+                throw new IllegalArgumentException("Platega merchant UUIDs must be distinct for each payment project");
+            }
+            if (platega != null && !plategaSecrets.add(platega.secret())) {
+                throw new IllegalArgumentException("Platega API secrets must be distinct for each payment project");
             }
         }
     }

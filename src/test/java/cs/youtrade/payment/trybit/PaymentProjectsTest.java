@@ -47,4 +47,18 @@ class PaymentProjectsTest {
         context.withPropertyValues("TWISTER_PAY_TRYBIT_SECRET_KEY=legacy-secret")
                 .run(app -> assertThat(app).hasFailed());
     }
+
+    @Test
+    void rejectsSharedPlategaSecretsWithDistinctMerchantIds() {
+        context.withPropertyValues(
+                        "PLATEGA_MERCHANT_ID=42b9bbf8-7fce-42d0-a334-9cdec5e3dda9",
+                        "TWISTER_PAY_PLATEGA_MERCHANT_ID=80848137-8df4-498c-9ac9-5092a6121dbd",
+                        "PLATEGA_SECRET=shared-fixture-key",
+                        "TWISTER_PAY_PLATEGA_SECRET=shared-fixture-key")
+                .run(app -> {
+                    assertThat(app).hasFailed();
+                    assertThat(app.getStartupFailure())
+                            .hasRootCauseMessage("Platega API secrets must be distinct for each payment project");
+                });
+    }
 }

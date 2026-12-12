@@ -1,6 +1,6 @@
 # API платёжного сервиса
 
-Подключайтесь к внутреннему адресу `http://<payment-service-host>:17555`. Определение методов и создание счетов не требуют заголовка `Authorization`. Финансовая сверка требует проектный Bearer-токен. Во всех запросах необходим query-параметр `project`. Поддерживаются `lis-tm` и `twister-pay`.
+Подключайтесь к внутреннему адресу `http://<payment-service-host>:17555`. Определение методов, котировки и создание счетов не требуют заголовка `Authorization`. Финансовая сверка требует проектный Bearer-токен. Во всех запросах необходим query-параметр `project`. Поддерживаются `lis-tm` и `twister-pay`.
 
 ## Доступные способы оплаты
 
@@ -10,6 +10,10 @@ GET /payment/methods?project=twister-pay
 
 HTTP `200` возвращает массив доступных способов, например `["HELEKET","TRYBIT"]`. Если для проекта ни один провайдер не настроен, вернётся `[]`.
 
+## Котировки
+
+`GET /payment/rates?project=twister-pay&provider=PLATEGA&method=SBP` возвращает полный массив котировок для выбранного метода. Включены учётный RUB→USD и единичные пары. Получение курсов других провайдеров возвращает `400` без обращения к их API. [Формат ответа и ошибки](PS-004/api/changes.md)
+
 ## Создание платежа
 
 ```http
@@ -17,7 +21,7 @@ POST /payment/create/trybit?project=twister-pay&id=order-42&amount=100.25
 POST /payment/create/heleket?project=twister-pay&id=order-42&amount=100.25
 ```
 
-Все параметры передаются в query, тело запроса пустое. `id` — ID заказа в вызывающем сервисе. `amount` — положительная десятичная сумма в USD. При HTTP `200` отправьте пользователя по ссылке `url`.
+Для Heleket и TryBit все параметры передаются в query, тело запроса пустое. `id` — ID заказа в вызывающем сервисе. `amount` — положительная десятичная сумма в USD. Допустимо опустить `method` или указать `CRYPTO`. При HTTP `200` отправьте пользователя по ссылке `url`.
 
 ```json
 {"id":"order-42","amount":100.25,"type":"TRYBIT","url":"https://pay.trybit.com/INVOICE_ID"}
@@ -28,6 +32,8 @@ POST /payment/create/heleket?project=twister-pay&id=order-42&amount=100.25
 | `400` | Ошибка параметров, включая отсутствующий или неизвестный `project`, либо отказ Heleket при создании |
 | `502` | Ошибка запроса или ответа TryBit |
 | `503` | Провайдер не настроен для выбранного проекта |
+
+Для Platega используйте `POST /payment/create/platega` с суммой `amountRub` в RUB. При отсутствии `method` используется `SBP`. Ссылка выдаётся вместе с зафиксированной котировкой и учётным USD-эквивалентом. [Запрос и ответ Platega](PS-004/api/changes.md)
 
 ## Результат оплаты
 
@@ -41,7 +47,7 @@ POST /payment/create/heleket?project=twister-pay&id=order-42&amount=100.25
 - Для Heleket и TryBit `amount` содержит выставленную сумму инвойса в USD. При подтверждённой оплате фактически уплаченная клиентом USD-сумма приходит отдельным числом `receivedAmountUsd`.
 - Отдельный вариант `type: TELEGRAM` публикуется другим сервисом. В нём `amount` — число Stars, а не USD, и финансовых полей провайдера нет. События без `project` относятся к `lis-tm` по [прежнему контракту](patch-20261125/api-update-20261125/payment-projects.md).
 - Необязательный блок `finance` содержит суммы, валюты и сведения для сверки. Чистое начисление мерчанту берите из `finance.merchantAmount`, а не из `receivedAmountUsd`.
-- `paidAt` — необязательная дата в ISO 8601. Сервис добавляет её для `COMPLETED` у TryBit, когда провайдер вернул корректное время завершения.
+- `paidAt` — необязательная дата в ISO 8601. У TryBit это время завершения от провайдера. У Platega это время получения первого успешно обработанного `CONFIRMED`, а не банковское время оплаты. Для Platega `amount` — учётная сумма в USD. Исходная подтверждённая сумма хранится в `finance.customerAmount`. [Контракт Platega](PS-004/api/changes.md)
 - Фильтруйте записи по своему `project`. Зачисляйте платёж при `COMPLETED` идемпотентно по паре `(project, id)`.
 
 [Контракт платежей](patch-20261125/api-update-20261125/payment-projects.md) · [Время оплаты](patch-20261128/api-update-20261128/payment-paid-at.md)
