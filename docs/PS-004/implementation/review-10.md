@@ -1,0 +1,20 @@
+# PS-004 — независимое ревью, раунд 10
+
+**Ревью завершено.** Запрет U+1806 теперь одинаков для Unicode и Punycode. По решению пользователя замечание о длине Unicode-адреса отложено, QA для текущего коммита зачтён без дополнительного прогона. [Решение по QA](../testing/results.md)
+
+## Проверенная версия
+
+Ветка `PS-004`, основа и HEAD `5c8d25f95a0efe8865ba05a3c4cb300fed286f8b`. Diff от основы, 23 отслеживаемых и 67 новых путей совпали с [передачей](summary-10.md). Хеши всех 104 входов Maven совпали в рабочем дереве и независимой тестовой копии. [Сверка путей и diff](../../../target/ps004-review10/path-check.txt) (стр. 1–4) · [Сверка входов](../../../target/ps004-review10/input-check.txt) (стр. 1).
+
+## Отложенное замечание
+
+**[P3] Привести проверку длины Unicode- и Punycode-адресов к одному правилу.** Если Unicode-адрес длиннее 254 единиц UTF-16, `validBuyerEmail` отклоняет его до преобразования, даже когда эквивалентный Punycode-адрес укладывается в лимит. В локальной HTTP-пробе ICU преобразовал обе формы без ошибок. Unicode-форма длиной 299 получила `400` без внешних вызовов, а Punycode-форма длиной 187 получила `200` после котировки и создания счёта на фикстуре. [Предварительная проверка](../../../src/main/java/cs/youtrade/payment/service/platega/PlategaPaymentService.java) (стр. 147–150) · [Предел после преобразования](../../../src/main/java/cs/youtrade/payment/service/platega/PlategaPaymentService.java) (стр. 165–169) · [Контракт](../api/changes.md) (стр. 37) · [Правило проекта](../../../AGENTS.md) (стр. 83) · [Проба](../../../target/ps004-review10/email-probe.log) (стр. 1, 5, 9).
+
+Случай с длинным Unicode-доменом не блокирует коммит. В Telegram-сценарии адрес формируется из числового ID и домена `telegram.org`. К замечанию стоит вернуться при подключении сценария, где покупатель сам вводит e-mail. Для обеих форм применить лимит к длине локальной части в UTF-8 и длине домена в ASCII, передавать исходный адрес и добавить парную HTTP-регрессию. [Контракт](../api/changes.md) (стр. 34–37) · [Документация Platega](https://docs.platega.com/создание-платежной-ссылки-с-заданным-методом-29203843e0)
+
+## Проверки и ограничения
+
+- `git diff --check` от основы и `git diff --no-index --check -- NUL` по 67 новым файлам не выявили пробельных ошибок. [Журнал](../../../target/ps004-review10/diff-check.log) (стр. 1–68).
+- Независимый `mvn -B -ntp -o -Dtrybit.live-check=false test` на JDK 25 с локальным кэшем через временный диск Q: — 118 из 131 без падений, включая все 48 HTTP-сценариев Platega. Пропущены семь сценариев с Redis, пять с симуляцией и боевой TryBit. Отдельный прогон `mvn -B -ntp -o -Dtrybit.live-check=false -Dtrybit.test.base-url=http://127.0.0.1:61994/trybit/v2 -Dtest=TrybitApiContractTest surefire:test` с локальной Postman-симуляцией прошёл все шесть сценариев Heleket/TryBit. [Журнал Maven](../../../target/ps004-review10/maven-test.log) (стр. 235–243, 382–387) · [HTTP XML](../../../target/ps004-review10/work/target/surefire-reports/TEST-cs.youtrade.payment.platega.PlategaHttpContractTest.xml) (стр. 2) · [Журнал симуляции](../../../target/ps004-review10/maven-simulation.log) (стр. 50–57) · [Коды выхода](../../../target/ps004-review10/commands.txt) (стр. 1–3).
+- Независимая проба подтвердила устранение замечания раунда 9: обе формы домена с U+1806 получают `400` без котировки или создания счёта. [Проба](../../../target/ps004-review10/email-probe.log) (стр. 13, 17).
+- Docker Engine недоступен. Docker и настоящий Redis независимо не запускались; сверены артефакты разработчика для раунда 10. Рабочий кабинет, публичная доставка и действующие потребители остаются непроверенными. [Диагностика Docker](../../../target/ps004-review10/docker-version.log) (стр. 16) · [XML Redis разработчика](../../../target/ps004-qa-round10/work/target/surefire-reports/TEST-cs.youtrade.payment.platega.PlategaRedisIntegrationTest.xml) (стр. 2) · [Проверка JAR](../../../target/ps004-docker-round10-smoke.txt) (стр. 4–13) · [Порядок включения](../api/changes.md) (раздел «Порядок включения Platega»).

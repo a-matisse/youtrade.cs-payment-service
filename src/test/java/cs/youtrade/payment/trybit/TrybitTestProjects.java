@@ -16,7 +16,7 @@ final class TrybitTestProjects {
 
     static PaymentProjects create(PaymentProject twisterPay, String sharedHeleketKey) {
         return new PaymentProjects(
-                new PaymentProjectProperties(new PaymentProject(PRIMARY_HELEKET, PRIMARY), twisterPay), sharedHeleketKey);
+                new PaymentProjectProperties(new PaymentProject(PRIMARY_HELEKET, PRIMARY, null), twisterPay), sharedHeleketKey);
     }
 
     static PaymentProjects single() {
@@ -24,6 +24,6 @@ final class TrybitTestProjects {
     }
 
     static PaymentProjects multiple() {
-        return create(new PaymentProject(OTHER_HELEKET, OTHER), "");
+        return create(new PaymentProject(OTHER_HELEKET, OTHER, null), "");
     }
 }

@@ -33,8 +33,10 @@ public class InnerPaymentController {
     public ResponseEntity<UserPaymentCreateDto> createTrybitPayment(
             @RequestParam String id,
             @RequestParam BigDecimal amount,
-            @RequestParam("project") String project
+            @RequestParam("project") String project,
+            @RequestParam(name = "method", required = false) String method
     ) {
+        PaymentMethodParameter.requireCrypto(method);
         return ResponseEntity.ok(trybitPaymentService.createPayment(project, id, amount));
     }
 
@@ -42,8 +44,10 @@ public class InnerPaymentController {
     public ResponseEntity<?> createHeleketPayment(
             @RequestParam String id,
             @RequestParam BigDecimal amount,
-            @RequestParam("project") String project
+            @RequestParam("project") String project,
+            @RequestParam(name = "method", required = false) String method
     ) {
+        PaymentMethodParameter.requireCrypto(method);
         var ans = endpoint.createPayment(project, id, amount);
         if (ans.getStatus() >= 300)
             return ResponseEntity

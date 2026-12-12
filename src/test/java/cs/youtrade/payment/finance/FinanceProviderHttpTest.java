@@ -51,7 +51,7 @@ public class FinanceProviderHttpTest {
     private static final HeleketCredentials HELEKET = new HeleketCredentials("history-test-merchant", "local-key");
     private static final TrybitCredentials TRYBIT = new TrybitCredentials("history-test-shop", "local-key", "local-secret");
     private static final PaymentProjects PROJECTS = new PaymentProjects(
-            new PaymentProjectProperties(new PaymentProject(HELEKET, TRYBIT), null), "");
+            new PaymentProjectProperties(new PaymentProject(HELEKET, TRYBIT, null), null), "");
 
     @ParameterizedTest
     @EnumSource(value = TopUpType.class, names = {"HELEKET", "TRYBIT"})

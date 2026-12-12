@@ -34,6 +34,11 @@ youtrade:
       poll-interval-ms: ${TRYBIT_POLL_INTERVAL_MS:60000}
       poll-lookback-days: ${TRYBIT_POLL_LOOKBACK_DAYS:2}
 
+    platega:
+      base-url: ${PLATEGA_BASE_URL:https://api.payplatform.cc}
+      rate-base-url: ${PLATEGA_RATE_BASE_URL:https://app.platega.io}
+      invoice-retention-days: ${PLATEGA_INVOICE_RETENTION_DAYS:30}
+
     lis-tm:
       heleket:
         merchant-id: ${HELEKET_UUID:}
@@ -42,6 +47,11 @@ youtrade:
         shop-id: ${TRYBIT_SHOP_ID:}
         api-key: ${TRYBIT_API_KEY:}
         secret-key: ${TRYBIT_SECRET_KEY:}
+      platega:
+        merchant-id: ${PLATEGA_MERCHANT_ID:}
+        secret: ${PLATEGA_SECRET:}
+        return-url: ${PLATEGA_RETURN_URL:}
+        failed-url: ${PLATEGA_FAILED_URL:}
 
     twister-pay:
       heleket:
@@ -51,3 +61,8 @@ youtrade:
         shop-id: ${TWISTER_PAY_TRYBIT_SHOP_ID:}
         api-key: ${TWISTER_PAY_TRYBIT_API_KEY:}
         secret-key: ${TWISTER_PAY_TRYBIT_SECRET_KEY:}
+      platega:
+        merchant-id: ${TWISTER_PAY_PLATEGA_MERCHANT_ID:}
+        secret: ${TWISTER_PAY_PLATEGA_SECRET:}
+        return-url: ${TWISTER_PAY_PLATEGA_RETURN_URL:}
+        failed-url: ${TWISTER_PAY_PLATEGA_FAILED_URL:}

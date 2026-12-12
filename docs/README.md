@@ -2,6 +2,11 @@
 
 [Краткая инструкция по подключению к API и Redis](payment-api.md)
 
+## PS-004
+
+- [Platega, котировки и события для потребителей](PS-004/api/changes.md)
+- [Архитектурный план](PS-004/architecture/plan.md)
+
 ## PS-001
 
 - [Изменения HTTP и Redis для потребителей](PS-001/api/changes.md)

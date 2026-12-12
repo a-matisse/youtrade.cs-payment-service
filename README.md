@@ -10,21 +10,21 @@ updates and must handle redelivery idempotently by `project` and order `id`.
 
 The supported project names are `lis-tm` and `twister-pay`.
 `GET /payment/methods?project=twister-pay` returns the available methods as
-a JSON array, for example `["HELEKET"]`, or `[]` when neither provider is configured.
-The `project` parameter is required for this endpoint and for both
-`POST /payment/create/heleket` and `POST /payment/create/trybit`.
+a JSON array, for example `["HELEKET","PLATEGA"]`, or `[]` when no provider is configured.
+The `project` parameter is required for this endpoint and all payment creation routes.
 Missing or unknown names return HTTP 400. Creating a payment with a provider
 that is disabled for the selected project returns HTTP 503.
 
 In `application.yaml`, project credentials live under `youtrade.payment.lis-tm`
 and `youtrade.payment.twister-pay`. Shared settings, including the provider API
-URLs, live under `youtrade.payment.heleket` and `youtrade.payment.trybit`.
+URLs, live under `youtrade.payment.heleket`, `youtrade.payment.trybit` and `youtrade.payment.platega`.
 Set credentials in `.env` for local runs or `default.env` for Docker Compose.
 
 | Provider | `lis-tm` | `twister-pay` |
 | --- | --- | --- |
 | Heleket | `HELEKET_UUID`, `HELEKET_API` | `TWISTER_PAY_HELEKET_UUID`, `TWISTER_PAY_HELEKET_API` |
 | TryBit | `TRYBIT_SHOP_ID`, `TRYBIT_API_KEY`, `TRYBIT_SECRET_KEY` | `TWISTER_PAY_TRYBIT_SHOP_ID`, `TWISTER_PAY_TRYBIT_API_KEY`, `TWISTER_PAY_TRYBIT_SECRET_KEY` |
+| Platega | `PLATEGA_MERCHANT_ID`, `PLATEGA_SECRET` | `TWISTER_PAY_PLATEGA_MERCHANT_ID`, `TWISTER_PAY_PLATEGA_SECRET` |
 
 Heleket requires a distinct merchant UUID per project and a payment API key.
 Set `HELEKET_SHARED_API_KEY` when both merchants use the same key. A nonblank
@@ -36,6 +36,7 @@ fields is omitted from that project's available methods.
 | --- | --- | --- |
 | Heleket | `/webhook/heleket` | `/webhook/heleket/{project}` |
 | TryBit | `/webhook/trybit/notification` | `/webhook/trybit/{project}/notification` |
+| Platega | — | `/webhook/platega/{project}` |
 
 New Heleket invoices receive the project callback URL. The default API URL is
 `https://api.rootpeek.com/v1`; set `HELEKET_BASE_URL` to override it and
@@ -161,6 +162,22 @@ Official contract:
 [invoice information](https://docs.trybit.com/api-reference-v2/invoice-information),
 [POSTBACK](https://docs.trybit.com/api-reference-v2/postback).
 
+## Platega
+
+Configure a merchant ID and secret unique to each project and register its
+public HTTPS callback in Platega. Invoice creation also requires the project's
+HTTPS success and failure return URLs listed in [.env.example](.env.example).
+With just the merchant ID and secret, the project can read quotes. Follow the
+consumer and callback rollout order, then verify the method and RUB-to-USDT
+quote with the issued merchant before enabling payments.
+
+`GET /payment/rates?project=twister-pay&provider=PLATEGA&method=SBP` returns
+the complete rate list for SBP, including the accounting RUB-to-USD rate.
+It does not create an invoice. Platega invoices lock the quote used at
+creation. The USD accounting equivalent uses nominal USDT-to-USD parity,
+not a market USD quote or actual merchant settlement.
+[HTTP and Redis contracts](docs/PS-004/api/changes.md)
+
 ## Finance reconciliation
 
 The existing Redis event can carry the confirmed amount paid by the customer and
@@ -195,6 +212,12 @@ provider and read the second TryBit page. Redis writes are mocked and their payl
 is asserted. The [saved Postman collection](postman/collections/payment-finance/)
 can also run against the packaged service backed by the same local simulation.
 [Local finance QA](docs/PS-001/testing/results.md)
+
+The Platega HTTP contract test starts an in-process provider fixture and never
+uses a real account. To run the Platega stream transition and replay tests as well,
+start an isolated Redis on loopback and set `-Dplatega.test.redis.port=<port>`.
+Those tests are skipped without the port. [Platega QA](docs/PS-004/testing/results.md)
+
 The separate `mvn -Dtrybit.live-check=true -Dtest=TrybitLiveApiTest test` check reads
 credentials from `.env` and creates **one new unpaid USD 1.00 invoice per run** at
 the real provider, then reads it back. It never pays an invoice or writes to Redis.
