@@ -34,6 +34,9 @@ youtrade:
       poll-interval-ms: ${TRYBIT_POLL_INTERVAL_MS:60000}
       poll-lookback-days: ${TRYBIT_POLL_LOOKBACK_DAYS:2}
 
+    dmpay:
+      base-url: ${DMPAY_BASE_URL:https://payapi.dmpanel.com/v1}
+      invoice-retention-days: ${DMPAY_INVOICE_RETENTION_DAYS:30}
     platega:
       base-url: ${PLATEGA_BASE_URL:https://api.payplatform.cc}
       rate-base-url: ${PLATEGA_RATE_BASE_URL:https://app.platega.io}
@@ -54,6 +57,10 @@ youtrade:
         failed-url: ${PLATEGA_FAILED_URL:}
 
     twister-pay:
+      dmpay:
+        enabled: ${TWISTER_PAY_DMPAY_ENABLED:false}
+        api-key: ${TWISTER_PAY_DMPAY_API_KEY:}
+        webhook-secret: ${TWISTER_PAY_DMPAY_WEBHOOK_SECRET:}
       heleket:
         merchant-id: ${TWISTER_PAY_HELEKET_UUID:}
         api-key: ${TWISTER_PAY_HELEKET_API:}

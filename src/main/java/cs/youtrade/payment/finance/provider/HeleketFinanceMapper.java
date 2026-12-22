@@ -53,7 +53,7 @@ public final class HeleketFinanceMapper {
         if (txid != null) {
             transactionIds = List.of(txid);
         }
-        var details = new PaymentFinance(1, observedAt.toString(), providerId, account, sourceRef, status, finalInvoice,
+        var details = new PaymentFinance(1, null, observedAt.toString(), providerId, account, sourceRef, status, finalInvoice,
                 iso(createdAt), epochSeconds(payment, "expired_at"), null, text(payment, "network"), transactionIds,
                 customer, merchant, null, conversion(conversionData, payerCurrency), movement, kind, direction);
         return new FinanceInvoice(invoiceId, createdAt, receivedUsd, details);

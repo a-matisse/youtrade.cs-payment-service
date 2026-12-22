@@ -100,7 +100,7 @@ public class PlategaHttpContractTest {
         publisher = mock(PlategaEventPublisher.class);
         heleket = mock(HeleketCommunicationEndpoint.class);
         trybit = mock(TrybitPaymentService.class);
-        mvc = MockMvcBuilders.standaloneSetup(new PaymentRatesController(projects, rates),
+        mvc = MockMvcBuilders.standaloneSetup(new PaymentRatesController(projects, rates, null),
                 new PlategaController(new PlategaPaymentService(projects, rates, endpoint, publisher),
                         new PlategaWebhookAuthenticator(projects)),
                 new InnerPaymentController(heleket, trybit, projects)).build();
@@ -263,7 +263,7 @@ public class PlategaHttpContractTest {
         var credentials = new PlategaCredentials(MERCHANT, SECRET, null, null);
         var projects = new PaymentProjects(new PaymentProjectProperties(new PaymentProject(null, null, credentials), null), "");
         var rates = new PlategaRates(projects, endpoint);
-        var readOnly = MockMvcBuilders.standaloneSetup(new PaymentRatesController(projects, rates),
+        var readOnly = MockMvcBuilders.standaloneSetup(new PaymentRatesController(projects, rates, null),
                 new PlategaController(new PlategaPaymentService(projects, rates, endpoint, publisher),
                         new PlategaWebhookAuthenticator(projects)),
                 new InnerPaymentController(heleket, trybit, projects)).build();

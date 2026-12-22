@@ -58,7 +58,7 @@ public final class TrybitFinanceMapper {
             kind = FinanceKind.CREDIT;
             direction = FinanceDirection.IN;
         }
-        var details = new PaymentFinance(1, observedAt.toString(), providerId, account, sourceRef, status, null,
+        var details = new PaymentFinance(1, null, observedAt.toString(), providerId, account, sourceRef, status, null,
                 iso(createdAt), iso(expiresAt), iso(occurredAt), text(object(currencyData, "network"), "code"),
                 transactionIds(data, "tx_list"), customer, merchant, fees, null, movement, kind, direction);
         return new FinanceInvoice(orderId, createdAt, receivedUsd, details);

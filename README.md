@@ -162,6 +162,22 @@ Official contract:
 [invoice information](https://docs.trybit.com/api-reference-v2/invoice-information),
 [POSTBACK](https://docs.trybit.com/api-reference-v2/postback).
 
+## DMpay
+
+For twister-pay configure TWISTER_PAY_DMPAY_API_KEY and TWISTER_PAY_DMPAY_WEBHOOK_SECRET.
+Register the HTTPS URL ending in /webhook/dmpay/twister-pay in the DMpay dashboard.
+Forward the raw body, X-DMpay-Signature and X-DMpay-Delivery without redirects.
+Spring imports local .env. Build from a separate clean context containing only
+Dockerfile, pom.xml, src, the two PS-001 schemas and a dummy default.env containing
+TWISTER_PAY_DMPAY_ENABLED=false. Dockerfile copies that file into the image.
+Never build from a directory with live secrets. For Compose, keep docker-compose.yaml
+and its runtime default.env in a separate deployment directory outside the build
+context. Supply real keys only at runtime.
+Set TWISTER_PAY_DMPAY_ENABLED=true only after [Steam Top-Up integration](docs/PS-005/api/changes.md).
+Turning off creation keeps webhook and authenticated refresh available with both keys.
+Keep Redis bindings for 30 days by default (DMPAY_INVOICE_RETENTION_DAYS).
+Run the local fixture with `-Ddmpay.test.redis.port=<isolated-loopback-port>`.
+
 ## Platega
 
 Configure a merchant ID and secret unique to each project and register its

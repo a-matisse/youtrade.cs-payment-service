@@ -7,6 +7,7 @@
 | Heleket | [Сопоставление Heleket](PS-001/api/providers/heleket.md) | [Локальная фикстура](../postman/mocks/heleket/default.js) |
 | TryBit | [Сопоставление TryBit](PS-001/api/providers/trybit.md) | [Локальная фикстура](../postman/mocks/trybit/default.js) |
 | Platega | [Сопоставление Platega](PS-004/api/providers/platega.md) | [Локальный HTTP-сценарий](../src/test/java/cs/youtrade/payment/platega/PlategaHttpContractTest.java) |
+| DMpay | [Сопоставление DMpay](PS-005/api/providers/dmpay.md) | [Симуляция и Redis](../src/test/java/cs/youtrade/payment/dmpay/DmpayContractTest.java) |
 
 Для новой площадки добавьте адаптер и документ в `docs/<ветка>/api/providers/`. Укажите официальный источник и дату проверки, маршруты и авторизацию, пагинацию и ошибки, точное сопоставление полей с валютами, единицами и временем, обезличенные примеры и неподтверждённые допущения. Добавьте ссылку сюда и тесты для HTTP и Redis. Не публикуйте сырые ответы провайдера, реквизиты доступа и данные плательщика.
 

@@ -207,6 +207,9 @@
           "customerAmount": {
             "$ref": "#/components/schemas/FinanceMoney"
           },
+          "expectedMerchantAmount": {
+            "$ref": "#/components/schemas/FinanceMoney"
+          },
           "merchantAmount": {
             "$ref": "#/components/schemas/FinanceMoney"
           },

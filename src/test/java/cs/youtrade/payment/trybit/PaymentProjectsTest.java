@@ -15,6 +15,9 @@ class PaymentProjectsTest {
             .withInitializer(new ConfigDataApplicationContextInitializer())
             .withUserConfiguration(PaymentProjects.class)
             .withPropertyValues(
+                    "TWISTER_PAY_DMPAY_ENABLED=false",
+                    "TWISTER_PAY_DMPAY_API_KEY=local",
+                    "TWISTER_PAY_DMPAY_WEBHOOK_SECRET=fixture",
                     "HELEKET_UUID=legacy-merchant",
                     "HELEKET_API=legacy-heleket",
                     "HELEKET_SHARED_API_KEY=shared-heleket",
@@ -26,6 +29,19 @@ class PaymentProjectsTest {
                     "TWISTER_PAY_TRYBIT_SHOP_ID=new-shop",
                     "TWISTER_PAY_TRYBIT_API_KEY=new-trybit",
                     "TWISTER_PAY_TRYBIT_SECRET_KEY=");
+
+    @Test
+    void enablesDmpayOnlyForTwisterWithBothSecrets() {
+        var enabled = context.withPropertyValues("TWISTER_PAY_DMPAY_ENABLED=true");
+        enabled.run(app -> {
+            var projects = app.getBean(PaymentProjects.class);
+            assertThat(projects.methods(TWISTER_PAY)).contains(TopUpType.DMPAY);
+            assertThat(projects.methods(LIS_TM)).doesNotContain(TopUpType.DMPAY);
+        });
+        enabled.withPropertyValues("TWISTER_PAY_DMPAY_WEBHOOK_SECRET=")
+                .run(app -> assertThat(app.getBean(PaymentProjects.class).methods(TWISTER_PAY))
+                        .doesNotContain(TopUpType.DMPAY));
+    }
 
     @Test
     void bindsFixedProjectsAndEnablesOnlyProvidersWithCompleteCredentials() {

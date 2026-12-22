@@ -9,6 +9,12 @@ public class RestAnswer<T> {
     private final int status;
     private final T response;
 
+    private final String retryAfter;
+
+    public RestAnswer(int status, T response) {
+        this(status, response, null);
+    }
+
     public RestAnswer(int status) {
         this(status, null);
     }

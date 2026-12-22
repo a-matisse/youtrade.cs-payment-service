@@ -43,7 +43,8 @@ public class PaymentProjects {
         return new PaymentProject(
                 heleket != null && heleket.configured() ? heleket : null,
                 project.trybit() != null && project.trybit().configured() ? project.trybit() : null,
-                project.platega() != null && project.platega().configured() ? project.platega() : null);
+                project.platega() != null && project.platega().configured() ? project.platega() : null,
+                project.dmpay());
     }
 
     public HeleketCredentials heleket(String project) {
@@ -74,7 +75,18 @@ public class PaymentProjects {
         if (configured.platega() != null && configured.platega().paymentConfigured()) {
             methods.add(TopUpType.PLATEGA);
         }
+        if (TWISTER_PAY.equals(project) && configured.dmpay() != null && configured.dmpay().available()) {
+            methods.add(TopUpType.DMPAY);
+        }
         return List.copyOf(methods);
+    }
+
+    public DmpayCredentials dmpay(String project) {
+        var credentials = requireProject(project).dmpay();
+        if (!TWISTER_PAY.equals(project) || credentials == null || !credentials.configured()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "DMpay is not configured");
+        }
+        return credentials;
     }
 
     public PlategaCredentials platega(String project) {

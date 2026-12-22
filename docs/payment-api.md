@@ -12,9 +12,11 @@ HTTP `200` возвращает массив доступных способов
 
 ## Котировки
 
-`GET /payment/rates?project=twister-pay&provider=PLATEGA&method=SBP` возвращает полный массив котировок для выбранного метода. Включены учётный RUB→USD и единичные пары. Получение курсов других провайдеров возвращает `400` без обращения к их API. [Формат ответа и ошибки](PS-004/api/changes.md)
+`GET /payment/rates?project=twister-pay&provider=PLATEGA&method=SBP` возвращает полный массив котировок для выбранного метода. Включены учётный RUB→USD и единичные пары. Котировки поддерживают [Platega](PS-004/api/changes.md) и [DMpay](PS-005/api/changes.md). Для остальных провайдеров возвращается `400`.
 
 ## Создание платежа
+
+Для twister-pay доступен [DMpay по СБП](PS-005/api/changes.md). Создание через POST /payment/create/dmpay, проверка через POST /payment/refresh/dmpay. При paid используйте сумму RUB и ожидаемое поступление из finance.expectedMerchantAmount.
 
 ```http
 POST /payment/create/trybit?project=twister-pay&id=order-42&amount=100.25

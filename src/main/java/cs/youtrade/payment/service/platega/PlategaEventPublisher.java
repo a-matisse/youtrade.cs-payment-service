@@ -2,7 +2,7 @@ package cs.youtrade.payment.service.platega;
 
 import cs.youtrade.payment.api.event.UserPaymentProcedureDto;
 import cs.youtrade.payment.util.gson.PaymentEventJson;
-import io.lettuce.core.cluster.SlotHash;
+import cs.youtrade.payment.service.InvoiceKeys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
@@ -12,7 +12,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -37,7 +36,7 @@ public class PlategaEventPublisher {
         }
         this.redis = redis;
         this.streamName = streamName;
-        this.invoiceKeyPrefix = invoiceKeyPrefix(streamName);
+        this.invoiceKeyPrefix = InvoiceKeys.prefix(streamName, "platega");
         this.invoiceRetention = Duration.ofDays(invoiceRetentionDays);
         publishScript = new DefaultRedisScript<>();
         publishScript.setLocation(new ClassPathResource("redis/platega-publish.lua"));
@@ -98,35 +97,6 @@ public class PlategaEventPublisher {
 
     private String invoiceKey(String project, UUID transactionId) {
         return invoiceKeyPrefix + project + ":" + transactionId;
-    }
-
-    private static String invoiceKeyPrefix(String streamName) {
-        int openingBrace = streamName.indexOf('{');
-        int closingBrace = streamName.indexOf('}', openingBrace + 1);
-        if (openingBrace >= 0 && closingBrace > openingBrace + 1) {
-            String tag = streamName.substring(openingBrace + 1, closingBrace);
-            return taggedInvoiceKeyPrefix(streamName, tag);
-        }
-        if (!streamName.isEmpty() && streamName.indexOf('}') < 0) {
-            return "{" + streamName + "}:platega:";
-        }
-        return taggedInvoiceKeyPrefix(streamName, slotTag(streamName));
-    }
-
-    private static String taggedInvoiceKeyPrefix(String streamName, String tag) {
-        return "{" + tag + "}:platega:stream:" + streamName + ":";
-    }
-
-    private static String slotTag(String streamName) {
-        int streamSlot = SlotHash.getSlot(streamName.getBytes(StandardCharsets.UTF_8));
-        // A leading 1 keeps the binary tags the same length. The remaining 14 bits cover all Redis slots.
-        for (int suffix = 0; suffix < SlotHash.SLOT_COUNT; suffix++) {
-            String tag = Integer.toBinaryString(SlotHash.SLOT_COUNT + suffix);
-            if (SlotHash.getSlot(tag) == streamSlot) {
-                return tag;
-            }
-        }
-        throw new IllegalStateException("Cannot find a Redis hash tag for the payment stream");
     }
 
     private static ResponseStatusException unavailable() {
