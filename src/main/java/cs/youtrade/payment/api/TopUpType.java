@@ -4,5 +4,6 @@ public enum TopUpType {
     MANUAL,
     HELEKET,
     TRYBIT,
-    PLATEGA
+    PLATEGA,
+    DMPAY
 }

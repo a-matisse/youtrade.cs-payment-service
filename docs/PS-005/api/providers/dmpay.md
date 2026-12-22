@@ -1,0 +1,7 @@
+# DMpay — СБП
+
+22.12.2026 проверены [раздел «Приём платежей»](https://payapi.dmpanel.com/v1/docs) и [OpenAPI 1.2.0](https://payapi.dmpanel.com/v1/openapi.json). Production не вызывался. [Пример локальной симуляции](../../../../src/test/java/cs/youtrade/payment/dmpay/DmpayContractTest.java).
+
+База https://payapi.dmpanel.com/v1, авторизация Bearer. GET /payments/terms даёт available, min_rub, max_rub, rate в RUB за USDT. Условия кэшируются на 30 секунд. POST /payments получает amount_rub с двумя знаками и order_id вида twister-pay:order-42, такой же Idempotency-Key. Используем payment_url из 201. При конфликте или потере ответа GET /payments?order_id=… должен вернуть ровно одну запись, дальнейшие страницы не нужны. GET /payments/{payment_id} даёт текущее состояние. Провайдер ограничивает ключ 60 запросами в минуту и 10000 в сутки, при 429 адаптер выдерживает Retry-After в секундах. Нет фонового опроса.
+
+Для 1000 RUB при fee_rub=37 и rate=85.1147 проверяются payout_rub=963 и amount_usdt=11.31 с округлением вниз до цента. Наценка уже в курсе. amount_rub обозначает сумму счёта DMpay, в документации оговорена возможная разница банковского списания на копейку. Не корректировать сумму самостоятельно. Вебхук содержит тот же объект payment, что и GET. X-DMpay-Signature проверяется по исходным байтам HMAC-SHA256, hex. Внешний адрес задаётся в кабинете. Время провайдера принимается в ISO 8601. Поддерживается один кабинет проекта. Привязки сохранять при ротации ключей. Порядок повторной доставки и поля описаны в [контракте](../changes.md).

@@ -112,7 +112,7 @@ public class PlategaPaymentService {
         var usd = context.accountAmountUsd();
         var paid = status == PaymentStatus.COMPLETED;
         var customer = paid ? FinanceMoney.fromAmounts(notification.amount(), notification.currency(), usd, USD_VALUATION_SOURCE) : null;
-        var finance = new PaymentFinance(1, observedAt, providerId, account, "PLATEGA:transaction:" + providerId,
+        var finance = new PaymentFinance(1, null, observedAt, providerId, account, "PLATEGA:transaction:" + providerId,
                 notification.status(), null, null, null, null, null, null, customer, null,
                 null, null, null, null, null);
         return UserPaymentProcedureDto.builder().project(context.project()).id(context.orderId())

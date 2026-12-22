@@ -46,6 +46,16 @@
   },
   "oneOf": [
     {
+      "title": "DMpay SBP",
+      "required": ["project", "finance"],
+      "properties": {
+        "project": {"const": "twister-pay"},
+        "type": {"const": "DMPAY"},
+        "status": {"enum": ["COMPLETED", "CANCELLED"]}
+      },
+      "not": {"required": ["receivedAmountUsd"]}
+    },
+    {
       "title": "Payment service and legacy USD events",
       "properties": {
         "type": {
@@ -280,6 +290,9 @@
           "uniqueItems": true
         },
         "customerAmount": {
+          "$ref": "#/$defs/money"
+        },
+        "expectedMerchantAmount": {
           "$ref": "#/$defs/money"
         },
         "merchantAmount": {

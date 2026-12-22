@@ -120,7 +120,9 @@ public class YtSyncRestClient implements AutoCloseable {
             HttpEntity entity = response.getEntity();
             int statusCode = response.getCode();
             if (statusCode < 200 || statusCode >= 300 || entity == null) {
-                return new RestAnswer<>(statusCode);
+                var header = response.getFirstHeader("Retry-After");
+                String retryAfter = header == null ? null : header.getValue();
+                return new RestAnswer<>(statusCode, null, retryAfter);
             }
 
             try (InputStream stream = entity.getContent();
