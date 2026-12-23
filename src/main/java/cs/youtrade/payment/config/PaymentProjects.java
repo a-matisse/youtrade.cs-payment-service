@@ -69,9 +69,7 @@ public class PaymentProjects {
         if (configured.heleket() != null) {
             methods.add(TopUpType.HELEKET);
         }
-        if (configured.trybit() != null) {
-            methods.add(TopUpType.TRYBIT);
-        }
+        // TryBit credentials are retained only for existing invoices and reconciliation.
         if (configured.platega() != null && configured.platega().paymentConfigured()) {
             methods.add(TopUpType.PLATEGA);
         }
