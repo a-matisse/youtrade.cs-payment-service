@@ -53,7 +53,7 @@ class PaymentProjectsTest {
             assertThat(projects.trybit(LIS_TM).shopId()).isEqualTo("legacy-shop");
             assertThat(projects.heleket(TWISTER_PAY).merchantId()).isEqualTo("new-merchant");
             assertThat(projects.heleket(TWISTER_PAY).apiKey()).isEqualTo("shared-heleket");
-            assertThat(projects.methods(LIS_TM)).containsExactly(TopUpType.HELEKET, TopUpType.TRYBIT);
+            assertThat(projects.methods(LIS_TM)).containsExactly(TopUpType.HELEKET);
             assertThat(projects.methods(TWISTER_PAY)).containsExactly(TopUpType.HELEKET);
         });
     }

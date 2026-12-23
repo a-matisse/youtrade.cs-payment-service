@@ -8,7 +8,7 @@
 GET /payment/methods?project=twister-pay
 ```
 
-HTTP `200` возвращает массив доступных способов, например `["HELEKET","TRYBIT"]`. Если для проекта ни один провайдер не настроен, вернётся `[]`.
+HTTP `200` возвращает массив доступных способов, например `["HELEKET"]`. Если нет доступных способов, вернётся `[]`. [Новые счета Trybit отключены](PS-007/api/changes.md) для всех проектов.
 
 ## Точность
 
@@ -23,21 +23,20 @@ HTTP `200` возвращает массив доступных способов
 Для twister-pay доступен [DMpay по СБП](PS-005/api/changes.md). Создание через POST /payment/create/dmpay, проверка через POST /payment/refresh/dmpay. При paid используйте сумму RUB и ожидаемое поступление из finance.expectedMerchantAmount. Учётные USD и курс передаются [с точностью до 20 дробных знаков](PS-006/api/changes.md).
 
 ```http
-POST /payment/create/trybit?project=twister-pay&id=order-42&amount=100.25
 POST /payment/create/heleket?project=twister-pay&id=order-42&amount=100.25
 ```
 
-Для Heleket и TryBit все параметры передаются в query, тело запроса пустое. `id` — ID заказа в вызывающем сервисе. `amount` — положительная десятичная сумма в USD. Допустимо опустить `method` или указать `CRYPTO`. При HTTP `200` отправьте пользователя по ссылке `url`.
+Для Heleket все параметры передаются в query, тело запроса пустое. `id` — ID заказа в вызывающем сервисе. `amount` — положительная десятичная сумма в USD. Допустимо опустить `method` или указать `CRYPTO`. При HTTP `200` отправьте пользователя по ссылке `url`.
 
 ```json
-{"id":"order-42","amount":100.25,"type":"TRYBIT","url":"https://pay.trybit.com/INVOICE_ID"}
+{"id":"order-42","amount":100.25,"type":"HELEKET","url":"https://pay.example.com/INVOICE_ID"}
 ```
 
 | HTTP | Причина |
 | --- | --- |
 | `400` | Ошибка параметров, включая отсутствующий или неизвестный `project`, либо отказ Heleket при создании |
-| `502` | Ошибка запроса или ответа TryBit |
-| `503` | Провайдер не настроен для выбранного проекта |
+| `502` | Некорректная сумма в ответе Heleket |
+| `503` | Провайдер не настроен или создание отключено, включая `POST /payment/create/trybit` |
 
 Для Platega используйте `POST /payment/create/platega` с суммой `amountRub` в RUB. При отсутствии `method` используется `SBP`. Ссылка выдаётся вместе с зафиксированной котировкой и учётным USD-эквивалентом. [Запрос и ответ Platega](PS-004/api/changes.md)
 

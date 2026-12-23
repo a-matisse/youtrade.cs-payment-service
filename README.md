@@ -86,20 +86,10 @@ The notification URL is a **project setting**, not an invoice-creation parameter
 Both JSON (recommended) and `application/x-www-form-urlencoded` POSTBACKs are
 supported, including a trailing slash on the callback URL.
 
-Create a payment with:
+New TryBit invoices are disabled for all projects. The methods list omits TryBit
+and valid requests to `POST /payment/create/trybit` return HTTP 503.
+Keep credentials configured for existing invoices and reconciliation.
 
-```http
-POST /payment/create/trybit?project=lis-tm&id=YOUR_ORDER_ID&amount=100.25
-```
-
-Response (same shape as Heleket):
-
-```json
-{"id":"YOUR_ORDER_ID","amount":100.25,"type":"TRYBIT","url":"https://pay.trybit.com/INVOICE_ID"}
-```
-
-Invoices are created in USD with a one-hour payment lifetime, explicitly sent as
-`add_fields.time_to_pay: {"hours": 1, "minutes": 0}`.
 The callback requires an unexpired HS256 JWT signed
 with the project's secret key, then retrieves the invoice through the authenticated
 TryBit API. The event's order, status and `amount_usd` come from that API response,

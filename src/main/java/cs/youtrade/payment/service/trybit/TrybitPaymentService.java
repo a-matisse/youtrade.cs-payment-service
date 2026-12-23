@@ -74,6 +74,9 @@ public class TrybitPaymentService {
         if (id == null || id.isBlank() || !MoneyMath.fits(amount) || amount.signum() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A non-empty id and positive amount are required");
         }
+        if (!projects.methods(project).contains(TopUpType.TRYBIT)) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "TryBit invoice creation is disabled");
+        }
         var invoice = endpoint.createPayment(projects.trybit(project), id, amount);
         if (invoice.amountUsd() != null && amount.compareTo(invoice.amountUsd()) != 0) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unexpected TryBit invoice amount");

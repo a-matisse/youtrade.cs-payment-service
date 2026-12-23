@@ -186,19 +186,23 @@ class TrybitApiContractTest {
             }));
             clearInvocations(redis, stream);
 
+            // Seed an existing invoice directly in the local provider simulation.
+            var existing = endpoint.client.createPayment(PRIMARY, "contract-order", new BigDecimal("100.25"));
+            assertEquals("https://pay.trybit.com/89UX09KA", existing.link());
+            assertEquals(0, new BigDecimal("100.25").compareTo(existing.amountUsd()));
             mvc.perform(post("/payment/create/trybit").param("project", TrybitTestProjects.LIS_TM)
-                            .param("id", "contract-order").param("amount", "100.25"))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.amount").value(100.25))
-                    .andExpect(jsonPath("$.url").value("https://pay.trybit.com/89UX09KA"));
+                            .param("id", "blocked-order").param("amount", "100.25"))
+                    .andExpect(status().isServiceUnavailable());
             var today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
             var listed = endpoint.client.listInvoices(PRIMARY, today.minusDays(1), today, 0, 100);
             org.junit.jupiter.api.Assertions.assertEquals(1, listed.size());
             org.junit.jupiter.api.Assertions.assertEquals("contract-order", listed.getFirst().orderId());
             org.junit.jupiter.api.Assertions.assertEquals("created", listed.getFirst().status());
             org.junit.jupiter.api.Assertions.assertTrue(endpoint.client.listInvoices(PRIMARY, today.minusDays(1), today, 100, 100).isEmpty());
+            endpoint.client.createPayment(TrybitTestProjects.OTHER, "second-order", new BigDecimal("100.25"));
             mvc.perform(post("/payment/create/trybit").param("project", TrybitTestProjects.TWISTER_PAY)
-                            .param("id", "second-order").param("amount", "100.25"))
-                    .andExpect(status().isOk());
+                            .param("id", "blocked-order").param("amount", "100.25"))
+                    .andExpect(status().isServiceUnavailable());
             var secondInvoices = endpoint.client.listInvoices(TrybitTestProjects.OTHER, today.minusDays(1), today, 0, 100);
             org.junit.jupiter.api.Assertions.assertEquals("second-order", secondInvoices.getFirst().orderId());
             control(baseUrl, "{\"status\":\"overpaid\",\"date_finished\":\"2026-11-28 14:15:16.123456\","

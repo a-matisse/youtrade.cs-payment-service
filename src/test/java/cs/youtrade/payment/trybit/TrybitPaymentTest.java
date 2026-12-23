@@ -70,7 +70,7 @@ class TrybitPaymentTest {
         var payment = MockMvcBuilders.standaloneSetup(new InnerPaymentController(heleket, service, projects)).build();
 
         payment.perform(get("/payment/methods").param("project", LIS_TM))
-                .andExpect(status().isOk()).andExpect(content().json("[\"HELEKET\",\"TRYBIT\"]"));
+                .andExpect(status().isOk()).andExpect(content().json("[\"HELEKET\"]"));
         payment.perform(get("/payment/methods").param("project", TWISTER_PAY))
                 .andExpect(status().isOk()).andExpect(content().json("[]"));
         payment.perform(get("/payment/methods").param("project", "unknown"))
@@ -127,16 +127,15 @@ class TrybitPaymentTest {
         verifyNoInteractions(endpoint, heleket, redis);
     }
 
-    @Test
-    void createsUsdPaymentWithSamePublicResponseAsHeleket() throws Exception {
-        when(endpoint.createPayment(PRIMARY, "order-1", new BigDecimal("100.25")))
-                .thenReturn(new TrybitInvoice("INV-89UX09KA", "https://pay.trybit.com/89UX09KA",
-                        "created", null, new BigDecimal("100.25"), null));
-        mvc.perform(post("/payment/create/trybit").param("project", LIS_TM).param("id", "order-1").param("amount", "100.25"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value("order-1"))
-                .andExpect(jsonPath("$.amount").value(100.25)).andExpect(jsonPath("$.type").value("TRYBIT"))
-                .andExpect(jsonPath("$.url").value("https://pay.trybit.com/89UX09KA"));
-        verifyNoInteractions(redis);
+    @ParameterizedTest
+    @ValueSource(strings = {LIS_TM, TWISTER_PAY})
+    void blocksTrybitEvenWithConfiguredCredentials(String project) throws Exception {
+        mvc.perform(get("/payment/methods").param("project", project))
+                .andExpect(status().isOk()).andExpect(content().json("[\"HELEKET\"]"));
+        mvc.perform(post("/payment/create/trybit").param("project", project).param("method", "CRYPTO")
+                        .param("id", "order-1").param("amount", "100.25"))
+                .andExpect(status().isServiceUnavailable());
+        verifyNoInteractions(endpoint, redis);
     }
 
     @Test
@@ -276,19 +275,12 @@ class TrybitPaymentTest {
     }
 
     @Test
-    void usesSelectedProjectForCreationAndRejectsUnknownProject() throws Exception {
-        var amount = new BigDecimal("100.25");
-        when(endpoint.createPayment(OTHER, "order-1", amount))
-                .thenReturn(new TrybitInvoice("INV-89UX09KA", "https://pay.trybit.com/89UX09KA",
-                        "created", null, amount, null));
-        mvc.perform(post("/payment/create/trybit").param("project", TWISTER_PAY).param("id", "order-1").param("amount", "100.25"))
-                .andExpect(status().isOk());
+    void rejectsUnknownOrMissingProjectBeforeCreation() throws Exception {
         mvc.perform(post("/payment/create/trybit").param("project", "unknown").param("id", "order-1").param("amount", "100.25"))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/payment/create/trybit").param("id", "order-1").param("amount", "100.25"))
                 .andExpect(status().isBadRequest());
-        verify(endpoint).createPayment(OTHER, "order-1", amount);
-        verifyNoMoreInteractions(endpoint);
+        verifyNoInteractions(endpoint, redis);
     }
 
     @Test
