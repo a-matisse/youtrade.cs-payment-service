@@ -20,6 +20,19 @@ import static cs.youtrade.payment.util.gson.JsonFields.instant;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class HeleketFinanceMapper {
+    public static boolean supportsEvent(JsonObject payment) {
+        if (!supportedAmounts(payment, "payment_amount", "payment_amount_usd")) return false;
+        var conversion = object(payment, "convert");
+        if (!supportedAmounts(conversion, "rate")) return false;
+        String status = text(payment, "status");
+        if (!("paid".equals(status) || "paid_over".equals(status))
+                || Boolean.FALSE.equals(bool(payment, "is_final"))) return true;
+        if (payment.has("convert") && !payment.get("convert").isJsonNull()) {
+            return supportedAmounts(conversion, "amount");
+        }
+        return supportedAmounts(payment, "merchant_amount");
+    }
+
     public static FinanceInvoice map(String project, String account, JsonObject payment, Instant observedAt) {
         String invoiceId = id(payment, "order_id");
         String providerId = id(payment, "uuid");

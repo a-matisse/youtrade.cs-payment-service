@@ -3,6 +3,8 @@ package cs.youtrade.payment.finance.provider;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import cs.youtrade.payment.api.finance.FinanceMoney;
+import cs.youtrade.payment.util.finance.MoneyMath;
+import cs.youtrade.payment.util.finance.ProviderDecimal;
 import cs.youtrade.payment.util.gson.JsonFields;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -18,9 +20,6 @@ import java.util.regex.Pattern;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class FinanceFields {
-    private static final int MAX_DECIMAL_PRECISION = 48;
-    private static final int MAX_DECIMAL_SCALE = 30;
-    private static final int MAX_INTEGER_DIGITS = 32;
     private static final int MAX_TEXT_LENGTH = 256;
     private static final int MAX_TRANSACTION_IDS = 100;
     private static final Pattern CURRENCY_CODE = Pattern.compile("[A-Z0-9][A-Z0-9._-]{0,19}");
@@ -53,10 +52,19 @@ public final class FinanceFields {
         return value.getAsBoolean();
     }
 
+    // History tolerates missing optional fields. An event must not silently lose a numeric amount.
+    static boolean supportedAmounts(JsonObject object, String... fields) {
+        for (String field : fields) {
+            var raw = object.get(field);
+            if (raw == null || raw.isJsonNull()) continue;
+            if (!MoneyMath.fits(decimal(object, field))) return false;
+        }
+        return true;
+    }
+
     public static BigDecimal decimal(JsonObject object, String field) {
         var amount = JsonFields.decimal(object, field, MAX_TEXT_LENGTH);
-        if (amount == null || amount.precision() > MAX_DECIMAL_PRECISION || amount.scale() > MAX_DECIMAL_SCALE
-                || (long) amount.precision() - amount.scale() > MAX_INTEGER_DIGITS) {
+        if (!ProviderDecimal.supported(amount)) {
             return null;
         }
         return amount;
@@ -90,7 +98,7 @@ public final class FinanceFields {
     }
 
     public static String plain(BigDecimal amount) {
-        return amount.stripTrailingZeros().toPlainString();
+        return MoneyMath.plain(amount);
     }
 
     public static Instant trybitTime(String value) {

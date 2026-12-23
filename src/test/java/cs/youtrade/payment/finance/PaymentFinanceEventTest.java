@@ -7,6 +7,7 @@ import cs.youtrade.payment.api.event.UserPaymentProcedureDto;
 import cs.youtrade.payment.finance.provider.HeleketFinanceMapper;
 import cs.youtrade.payment.finance.provider.TrybitFinanceMapper;
 import cs.youtrade.payment.util.gson.GsonConfig;
+import cs.youtrade.payment.util.finance.PaymentAmounts;
 import cs.youtrade.payment.util.gson.PaymentEventJson;
 import cs.youtrade.payment.util.trybit.dto.TrybitInvoice;
 import org.junit.jupiter.api.Test;
@@ -41,6 +42,39 @@ public class PaymentFinanceEventTest {
         assertFalse(finance.has("movementId"));
         assertFalse(finance.has("from"));
         assertFalse(finance.has("email"));
+    }
+
+    @Test
+    void optionalCreditCanBeNullButCannotContainAnUnparseableNumber() {
+        var payment = JsonParser.parseString("""
+                {"status":"paid","merchant_amount":null,"payer_currency":"USDT"}
+                """).getAsJsonObject();
+        assertTrue(HeleketFinanceMapper.supportsEvent(payment));
+        payment.addProperty("merchant_amount", "1E-2147483648");
+        assertFalse(HeleketFinanceMapper.supportsEvent(payment));
+        assertNull(HeleketFinanceMapper.map("lis-tm", "account", payment, OBSERVED_AT).details().merchantAmount());
+    }
+
+    @Test
+    void keepsHeleketHistoryExactButRejectsUnrepresentableCreditForPayment() {
+        var payload = JsonParser.parseString("""
+                {"uuid":"payment-id","order_id":"order","status":"paid",
+                 "merchant_amount":"9.700000000000000000001","payer_currency":"USDT"}
+                """).getAsJsonObject();
+        var snapshot = HeleketFinanceMapper.map("lis-tm", "account", payload, OBSERVED_AT);
+        assertEquals("9.700000000000000000001", snapshot.details().merchantAmount().amount());
+        assertFalse(PaymentAmounts.supported(BigDecimal.TEN, snapshot.details()));
+    }
+
+    @Test
+    void preservesTrybitCreditAtTheSmallestAccountingUnit() {
+        var invoice = GsonConfig.createGson().fromJson("""
+                {"uuid":"invoice","order_id":"order","status":"paid","amount_usd":10,
+                 "received":"0.00000000000000000001","currency":{"code":"USDT"}}
+                """, TrybitInvoice.class);
+        var snapshot = TrybitFinanceMapper.map("lis-tm", "account", invoice, OBSERVED_AT);
+        assertTrue(PaymentAmounts.supported(invoice.amountUsd(), snapshot.details()));
+        assertEquals("0.00000000000000000001", snapshot.details().merchantAmount().amount());
     }
 
     @Test

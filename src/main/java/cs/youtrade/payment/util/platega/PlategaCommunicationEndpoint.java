@@ -10,6 +10,7 @@ import cs.youtrade.payment.config.PlategaCredentials;
 import cs.youtrade.payment.util.communication.HttpMethod;
 import cs.youtrade.payment.util.communication.RestAnswer;
 import cs.youtrade.payment.util.communication.YtSyncRestClient;
+import cs.youtrade.payment.util.finance.ProviderDecimal;
 import cs.youtrade.payment.util.gson.JsonFields;
 import cs.youtrade.payment.util.platega.dto.PlategaCreatedInvoice;
 import jakarta.annotation.PreDestroy;
@@ -30,9 +31,6 @@ public class PlategaCommunicationEndpoint {
     private static final String RUB = "RUB";
     private static final String USDT = "USDT";
     private static final int MAX_FIELD_LENGTH = 256;
-    private static final int MAX_QUOTE_PRECISION = 48;
-    private static final int MAX_QUOTE_SCALE = 30;
-    private static final int MAX_QUOTE_INTEGER_DIGITS = 32;
 
     private final YtSyncRestClient payments;
     private final YtSyncRestClient rates;
@@ -94,8 +92,7 @@ public class PlategaCommunicationEndpoint {
 
     private static BigDecimal quoteDecimal(JsonObject body, String field) {
         var value = JsonFields.decimal(body, field, MAX_FIELD_LENGTH);
-        if (value == null || value.precision() > MAX_QUOTE_PRECISION || value.scale() > MAX_QUOTE_SCALE
-                || (long) value.precision() - value.scale() > MAX_QUOTE_INTEGER_DIGITS) {
+        if (!ProviderDecimal.supported(value)) {
             return null;
         }
         return value;

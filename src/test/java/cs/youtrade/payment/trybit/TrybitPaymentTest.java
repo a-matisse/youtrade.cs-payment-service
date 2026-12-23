@@ -1,6 +1,9 @@
 package cs.youtrade.payment.trybit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.JsonParser;
+import cs.youtrade.payment.service.heleket.HeleketPaymentService;
+import org.springframework.web.server.ResponseStatusException;
 import cs.youtrade.payment.controller.InnerPaymentController;
 import cs.youtrade.payment.controller.trybit.TrybitController;
 import cs.youtrade.payment.service.trybit.TrybitPaymentService;
@@ -25,6 +28,7 @@ import java.math.BigDecimal;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static cs.youtrade.payment.trybit.TrybitTestProjects.PRIMARY;
 import static cs.youtrade.payment.trybit.TrybitTestProjects.OTHER;
@@ -81,6 +85,46 @@ class TrybitPaymentTest {
                 .andExpect(status().isServiceUnavailable());
 
         verifyNoInteractions(heleket, endpoint, redis);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1E-21", "1E-31", "1E32", "1E-2147483648"})
+    void blocksTrybitCreditBeforeOptionalFieldsCanBeDiscarded(String received) throws Exception {
+        var details = JsonParser.parseString(String.format("""
+                {"received":"%s","currency":{"code":"USDT"}}
+                """, received)).getAsJsonObject();
+        when(endpoint.getInvoice(PRIMARY, "INV-89UX09KA")).thenReturn(new TrybitInvoice(
+                "INV-89UX09KA", null, "paid", "order-1", BigDecimal.TEN, null, details));
+        mvc.perform(post(CALLBACK).contentType(MediaType.APPLICATION_JSON).content(notification()))
+                .andExpect(status().isBadGateway());
+        verifyNoInteractions(redis);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1E-21", "1E-31", "1E32", "1E-2147483648"})
+    void blocksHeleketCreditBeforeOptionalFieldsCanBeDiscarded(String received) {
+        var service = new HeleketPaymentService(redis, "youtrade-payment", TrybitTestProjects.multiple());
+        var body = String.format("""
+                {"uuid":"invoice","order_id":"order","amount":10,"status":"paid",
+                 "merchant_amount":"%s","payer_currency":"USDT"}
+                """, received);
+        var failure = assertThrows(ResponseStatusException.class, () -> service.proceed(LIS_TM, body));
+        assertEquals(400, failure.getStatusCode().value());
+        verifyNoInteractions(redis);
+    }
+
+    @Test
+    void rejectsFractionBelowAccountingUnitBeforeProviderCall() throws Exception {
+        var heleket = mock(HeleketCommunicationEndpoint.class);
+        var projects = TrybitTestProjects.multiple();
+        var service = new TrybitPaymentService(endpoint, redis, "youtrade-payment", projects);
+        var payment = MockMvcBuilders.standaloneSetup(new InnerPaymentController(heleket, service, projects)).build();
+        for (String provider : new String[]{"trybit", "heleket"}) {
+            payment.perform(post("/payment/create/" + provider).param("project", LIS_TM)
+                            .param("id", "order-1").param("amount", "1.000000000000000000001"))
+                    .andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(endpoint, heleket, redis);
     }
 
     @Test

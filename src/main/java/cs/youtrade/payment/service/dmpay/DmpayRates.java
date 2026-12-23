@@ -6,19 +6,21 @@ import cs.youtrade.payment.api.PaymentRateSource;
 import cs.youtrade.payment.config.PaymentProjects;
 import cs.youtrade.payment.util.dmpay.DmpayEndpoint;
 import cs.youtrade.payment.util.dmpay.dto.DmpayTerms;
+import cs.youtrade.payment.util.finance.MoneyMath;
+import cs.youtrade.payment.util.finance.ProviderDecimal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class DmpayRates {
+    private static final int MAX_SETTLEMENT_INPUT_DIGITS = 256;
     private final PaymentProjects projects;
     private final DmpayEndpoint endpoint;
     private DmpayTerms cached;
@@ -40,8 +42,36 @@ public class DmpayRates {
     }
 
     public static PaymentRate quote(BigDecimal rate, String date) {
-        return new PaymentRate("RUB", "USDT", BigDecimal.ONE.divide(rate, 18, RoundingMode.HALF_UP),
+        return new PaymentRate("RUB", "USDT", convert(BigDecimal.ONE, rate),
                 PaymentRateSource.PROVIDER, date);
+    }
+
+    static BigDecimal convert(BigDecimal rub, BigDecimal rate) {
+        return MoneyMath.store(MoneyMath.divide(rub, rate));
+    }
+
+    static boolean validRate(BigDecimal rate) {
+        if (!ProviderDecimal.supported(rate) || rate.signum() <= 0 || !MoneyMath.fits(rate)
+                || (long) rate.precision() - rate.scale() > 12) return false;
+        return MoneyMath.canInvert(rate);
+    }
+
+    static BigDecimal verifiedNet(BigDecimal payout, BigDecimal rate, BigDecimal net) {
+        if (net == null || net.signum() <= 0 || net.precision() > MAX_SETTLEMENT_INPUT_DIGITS) {
+            throw new IllegalArgumentException("Invalid DMpay settlement amount");
+        }
+        var exact = MoneyMath.exact(net);
+        var normalized = exact.stripTrailingZeros();
+        // Keep the original Redis representation for invoices settled to whole cents.
+        var stored = normalized.scale() < 2 ? normalized.setScale(2) : normalized;
+        int settlementScale = stored.scale() == 2 ? 2 : Math.min(net.scale(), exact.scale());
+        var unit = BigDecimal.ONE.scaleByPowerOfTen(-settlementScale);
+        // A downward-rounded settlement must bracket the payout within one reported unit.
+        if (MoneyMath.multiply(stored, rate).compareTo(payout) > 0
+                || MoneyMath.multiply(stored.add(unit), rate).compareTo(payout) <= 0) {
+            throw new IllegalArgumentException("Inconsistent DMpay settlement amount");
+        }
+        return stored;
     }
 
     // Only twister-pay can pass the project check.
@@ -58,7 +88,7 @@ public class DmpayRates {
             }
             expires = Instant.now().plusSeconds(30);
         }
-        if (!cached.available() || !positive(cached.rate()) || !positive(cached.minimum())
+        if (!cached.available() || !validRate(cached.rate()) || !positive(cached.minimum())
                 || !positive(cached.maximum()) || cached.maximum().compareTo(cached.minimum()) < 0) {
             throw unavailable();
         }

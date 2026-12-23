@@ -2,18 +2,20 @@ package cs.youtrade.payment.service.platega;
 
 import com.ibm.icu.text.IDNA;
 import com.ibm.icu.text.Normalizer2;
-import cs.youtrade.payment.api.PaymentMethod;
-import cs.youtrade.payment.api.PaymentStatus;
-import cs.youtrade.payment.api.TopUpType;
 import cs.youtrade.payment.api.event.UserPaymentProcedureDto;
 import cs.youtrade.payment.api.finance.FinanceMoney;
 import cs.youtrade.payment.api.finance.PaymentFinance;
+import cs.youtrade.payment.api.PaymentMethod;
+import cs.youtrade.payment.api.PaymentStatus;
+import cs.youtrade.payment.api.TopUpType;
 import cs.youtrade.payment.config.PaymentProjects;
+import cs.youtrade.payment.util.finance.CalculationVersion;
 import cs.youtrade.payment.util.finance.FinanceIdentity;
+import cs.youtrade.payment.util.finance.MoneyMath;
 import cs.youtrade.payment.util.gson.JsonFields;
+import cs.youtrade.payment.util.platega.dto.PlategaInvoiceContext;
 import cs.youtrade.payment.util.platega.PlategaCommunicationEndpoint;
 import cs.youtrade.payment.util.platega.PlategaPayload;
-import cs.youtrade.payment.util.platega.dto.PlategaInvoiceContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -22,8 +24,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.UUID;
 
 @RequiredArgsConstructor
 @Service
@@ -57,11 +59,13 @@ public class PlategaPaymentService {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Platega checkout return URLs are not configured");
         }
         var quote = rates.quote(project, method);
-        var context = new PlategaInvoiceContext(project, orderId, method, normalizedAmount, quote.rate(), quote.updatedAt());
+        var context = new PlategaInvoiceContext(project, orderId, method, normalizedAmount, quote.rate(),
+                quote.updatedAt(), CalculationVersion.V2);
+        var usd = valuation(context, HttpStatus.SERVICE_UNAVAILABLE);
         String payload = encodePayload(context);
         var invoice = endpoint.create(credentials, method, normalizedAmount, orderId, buyerEmail, buyerId, payload);
         publisher.register(project, invoice.transactionId(), payload);
-        return new PlategaPayment(context.accountAmountUsd(), normalizedAmount, quote, invoice.checkoutUrl());
+        return new PlategaPayment(usd, normalizedAmount, quote, invoice.checkoutUrl());
     }
 
     public void processNotification(String project, UUID verifiedMerchantId,
@@ -83,6 +87,16 @@ public class PlategaPaymentService {
         var account = FinanceIdentity.account(TopUpType.PLATEGA, verifiedMerchantId.toString());
         var event = paymentEvent(context, notification, status, account, observedAt.toString());
         publisher.publish(notification.id(), notification.payload(), event);
+    }
+
+    private static BigDecimal valuation(PlategaInvoiceContext context, HttpStatus error) {
+        try {
+            var usd = context.accountAmountUsd();
+            if (usd.signum() > 0) return usd;
+        } catch (ArithmeticException ex) {
+            throw new ResponseStatusException(error, "Platega valuation overflow");
+        }
+        throw new ResponseStatusException(error, "Zero Platega valuation");
     }
 
     private static String encodePayload(PlategaInvoiceContext context) {
@@ -109,7 +123,7 @@ public class PlategaPaymentService {
     private static UserPaymentProcedureDto paymentEvent(PlategaInvoiceContext context, PlategaCallback notification,
                                                         PaymentStatus status, String account, String observedAt) {
         var providerId = notification.id().toString();
-        var usd = context.accountAmountUsd();
+        var usd = valuation(context, HttpStatus.BAD_REQUEST);
         var paid = status == PaymentStatus.COMPLETED;
         var customer = paid ? FinanceMoney.fromAmounts(notification.amount(), notification.currency(), usd, USD_VALUATION_SOURCE) : null;
         var finance = new PaymentFinance(1, null, observedAt, providerId, account, "PLATEGA:transaction:" + providerId,
@@ -132,11 +146,11 @@ public class PlategaPaymentService {
         if (amount == null || amount.signum() <= 0 || (long) amount.precision() - amount.scale() > 18) {
             return null;
         }
-        var normalized = amount.stripTrailingZeros();
+        var normalized = MoneyMath.compact(amount);
         if (normalized.scale() > 2) {
             return null;
         }
-        return normalized.scale() < 0 ? normalized.setScale(0) : normalized;
+        return normalized;
     }
 
     private static boolean validText(String value, int maxLength) {

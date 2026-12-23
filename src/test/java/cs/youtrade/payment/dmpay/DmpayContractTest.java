@@ -1,5 +1,6 @@
 package cs.youtrade.payment.dmpay;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SpecVersion;
@@ -68,6 +69,10 @@ public class DmpayContractTest {
     private volatile int response = 201;
     private volatile String current = "pending";
     private volatile String rub = "1000.00";
+    private volatile String rate = "100";
+    private volatile String reportedNet;
+    private volatile String fee = "1";
+    private volatile String maximum = "150000";
     private volatile boolean lost;
 
     @BeforeEach
@@ -116,8 +121,8 @@ public class DmpayContractTest {
                 code = 401;
             } else if (path.endsWith("/terms")) {
                 body = """
-                        {"available":true,"rate":"80","min_rub":"10","max_rub":"150000"}
-                        """;
+                        {"available":true,"rate":"80","min_rub":"10","max_rub":"%s"}
+                        """.formatted(maximum);
             } else if ("POST".equals(request.getRequestMethod())) {
                 if (response == 0) return;
                 body = invoice("pending");
@@ -138,14 +143,15 @@ public class DmpayContractTest {
 
     private String invoice(String state) {
         var amount = new BigDecimal(rub);
-        var payout = amount.subtract(BigDecimal.ONE);
-        var net = payout.divide(BigDecimal.valueOf(100), 2, RoundingMode.DOWN);
+        var payout = amount.subtract(new BigDecimal(fee));
+        var net = reportedNet == null ? payout.divide(new BigDecimal(rate), 2, RoundingMode.DOWN)
+                : new BigDecimal(reportedNet);
         return String.format("""
-                {"id":"%s","order_id":"%s","status":"%s","amount_rub":"%s","fee_rub":"1",
-                "payout_rub":"%s","rate":"100","amount_usdt":"%s","payment_url":"https://example.org/pay",
+                {"id":"%s","order_id":"%s","status":"%s","amount_rub":"%s","fee_rub":"%s",
+                "payout_rub":"%s","rate":"%s","amount_usdt":"%s","payment_url":"https://example.org/pay",
                 "created_at":"2026-01-01T10:00:00Z","expires_at":"2099-01-01T11:00:00Z",
                 "paid_at":%s}
-                """, UUID_VALUE, ORDER, state, rub, payout, net, paymentDate(state));
+                """, UUID_VALUE, ORDER, state, rub, fee, payout, rate, net, paymentDate(state));
     }
 
     private String paymentDate(String state) {
@@ -186,6 +192,117 @@ public class DmpayContractTest {
     void rejectsInvalidRequests(String amount) throws Exception {
         mvc.perform(post(CREATE + amount)).andExpect(status().isBadRequest());
         assertTrue(calls.get() <= 1);
+    }
+
+    @Test
+    void issuedBeforeUpgradeKeepsOriginalCalculationAndRedisBinding() throws Exception {
+        rate = "7";
+        mvc.perform(post(CREATE + rub)).andExpect(status().isOk());
+        var key = "{" + stream + "}:dmpay:" + ORDER;
+        var saved = redis.opsForValue().get(key);
+        var original = saved.replace(",\"calculation\":\"V2\"", "");
+        assertFalse(saved.equals(original));
+        redis.opsForValue().set(key, original);
+        mvc.perform(post(CREATE + rub)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.amount").value(142.857142857143));
+        send("paid").andExpect(status().isOk());
+        send("paid").andExpect(status().isOk());
+        var events = redis.opsForStream().range(stream, Range.unbounded());
+        assertEquals(1, events.size());
+        var paid = JSON.readTree(events.getFirst().getValue().get("payload").toString());
+        assertEquals("142.857142857143", paid.at("/finance/customerAmount/amountUsd").asText());
+        assertEquals("0.142857142857142857", paid.at("/finance/conversion/rate").asText());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 11, 40})
+    void trailingZerosBeyondAccountingScaleKeepTheSameSettlement(int zeros) throws Exception {
+        rate = "7";
+        reportedNet = "142.71428571428571428571";
+        mvc.perform(post(CREATE + rub)).andExpect(status().isOk());
+        String original = reportedNet;
+        reportedNet = original + "0".repeat(zeros);
+        send("credited").andExpect(status().isOk());
+        current = "credited";
+        mvc.perform(post(REFRESH).header("Authorization", "Bearer local")).andExpect(status().isOk());
+        reportedNet = original;
+        send("credited").andExpect(status().isOk());
+        var events = redis.opsForStream().range(stream, Range.unbounded());
+        assertEquals(1, events.size());
+        var paid = JSON.readTree(events.getFirst().getValue().get("payload").toString());
+        assertEquals(original, paid.at("/finance/merchantAmount/amount").asText());
+    }
+
+    private void configureLargeValuation() {
+        rub = "10000000.00";
+        maximum = rub;
+        fee = "9999999.99";
+        rate = "1E-13";
+    }
+
+    @Test
+    void legacyValuationOutsideV2RangeSurvivesWebhookAndRefresh() throws Exception {
+        configureLargeValuation();
+        var legacy = String.format("""
+                ISSUED
+                {"id":"%s","amount":10000000.00,"fee":9999999.99,"net":100000000000.00,"rate":1E-13,"created":"2026-01-01T10:00:00Z","expires":"2099-01-01T11:00:00Z"}""", UUID_VALUE);
+        redis.opsForValue().set("{" + stream + "}:dmpay:" + ORDER, legacy);
+        current = "credited";
+        send(current).andExpect(status().isOk());
+        mvc.perform(post(REFRESH).header("Authorization", "Bearer local")).andExpect(status().isOk());
+        var events = redis.opsForStream().range(stream, Range.unbounded());
+        assertEquals(1, events.size());
+        var paid = JSON.readTree(events.getFirst().getValue().get("payload").toString());
+        assertEquals("100000000000000000000", paid.at("/finance/customerAmount/amountUsd").asText());
+    }
+
+    @Test
+    void newValuationOutsideV2RangeNeverBindsInvoice() throws Exception {
+        configureLargeValuation();
+        mvc.perform(post(CREATE + rub)).andExpect(status().isBadGateway());
+        assertEquals("INTENT\n" + rub, redis.opsForValue().get("{" + stream + "}:dmpay:" + ORDER));
+        assertEquals(0L, redis.opsForStream().size(stream));
+    }
+
+    @Test
+    void preservesFractionalCentsOnCreditedDelivery() throws Exception {
+        rate = "7";
+        reportedNet = "142.71428571428571428571";
+        mvc.perform(post(CREATE + rub)).andExpect(status().isOk());
+        send("credited").andExpect(status().isOk());
+        send("credited").andExpect(status().isOk());
+        var events = redis.opsForStream().range(stream, Range.unbounded());
+        assertEquals(1, events.size());
+        var event = JSON.readTree(events.getFirst().getValue().get("payload").toString());
+        assertEquals(reportedNet, event.at("/finance/merchantAmount/amount").asText());
+        assertEquals(reportedNet, event.at("/finance/merchantAmount/amountUsd").asText());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"142.71428571428571428570", "142.71428571428571428572", "142.714285714285714285714"})
+    void rejectsIncorrectOrOversizedSettlement(String value) throws Exception {
+        rate = "7";
+        reportedNet = value;
+        mvc.perform(post(CREATE + rub)).andExpect(status().isBadGateway());
+    }
+
+    @Test
+    void preservesAccountingPrecisionAcrossCheckoutAndPayment() throws Exception {
+        rate = "3.00000000000000000001";
+        var reader = JSON.reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+        var response = mvc.perform(post(CREATE + rub)).andExpect(status().isOk()).andReturn().getResponse();
+        var checkout = reader.readTree(response.getContentAsString());
+        var usd = "333.33333333333333333222";
+        var quote = "0.33333333333333333333";
+        assertEquals(usd, checkout.path("amount").asText());
+        assertEquals(quote, checkout.at("/quote/rate").asText());
+        send("paid").andExpect(status().isOk());
+        var events = redis.opsForStream().range(stream, Range.unbounded());
+        var paid = reader.readTree(events.getFirst().getValue().get("payload").toString());
+        assertEquals(usd, paid.path("amount").asText());
+        assertEquals(usd, paid.at("/finance/customerAmount/amountUsd").asText());
+        assertEquals(quote, paid.at("/finance/conversion/rate").asText());
+        assertEquals("332.99", paid.at("/finance/expectedMerchantAmount/amount").asText());
     }
 
     @Test

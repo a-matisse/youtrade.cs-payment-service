@@ -2,19 +2,22 @@ package cs.youtrade.payment.service.heleket;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParser;
-import cs.youtrade.payment.config.PaymentProjects;
+import cs.youtrade.payment.api.event.UserPaymentProcedureDto;
 import cs.youtrade.payment.api.PaymentStatus;
 import cs.youtrade.payment.api.TopUpType;
-import cs.youtrade.payment.api.event.UserPaymentProcedureDto;
+import cs.youtrade.payment.config.PaymentProjects;
 import cs.youtrade.payment.controller.heleket.dto.HeleketPaymentDto;
-import cs.youtrade.payment.util.finance.FinanceIdentity;
-import cs.youtrade.payment.util.gson.PaymentEventJson;
 import cs.youtrade.payment.finance.provider.HeleketFinanceMapper;
+import cs.youtrade.payment.util.finance.FinanceIdentity;
+import cs.youtrade.payment.util.finance.PaymentAmounts;
 import cs.youtrade.payment.util.gson.GsonConfig;
+import cs.youtrade.payment.util.gson.PaymentEventJson;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -43,10 +46,16 @@ public class HeleketPaymentService {
         var payment = GSON.fromJson(source, HeleketPaymentDto.class);
         PaymentStatus status = decidePaymentStatus(payment);
         String account = FinanceIdentity.account(TopUpType.HELEKET, projects.heleket(project).merchantId());
+        if (!HeleketFinanceMapper.supportsEvent(source)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid Heleket source precision");
+        }
         var finance = HeleketFinanceMapper.map(project, account, source, Instant.now());
         BigDecimal receivedUsd = null;
         if (status == PaymentStatus.COMPLETED) {
             receivedUsd = finance.receivedAmountUsd();
+        }
+        if (!PaymentAmounts.supported(payment.getAmount(), finance.details())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid Heleket financial precision");
         }
         UserPaymentProcedureDto ans = UserPaymentProcedureDto
                 .builder()

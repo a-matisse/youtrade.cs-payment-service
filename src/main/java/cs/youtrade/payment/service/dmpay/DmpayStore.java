@@ -1,16 +1,16 @@
 package cs.youtrade.payment.service.dmpay;
 
 import com.google.gson.Gson;
-import cs.youtrade.payment.api.PaymentStatus;
 import cs.youtrade.payment.api.event.UserPaymentProcedureDto;
+import cs.youtrade.payment.api.PaymentStatus;
 import cs.youtrade.payment.service.InvoiceKeys;
 import cs.youtrade.payment.util.gson.PaymentEventJson;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
@@ -81,6 +81,13 @@ public class DmpayStore {
         } catch (DataAccessException ex) {
             throw unavailable();
         }
+    }
+
+    public DmpayBinding forCalculation(String order, DmpayBinding verified) {
+        var current = read(order);
+        if (current.startsWith(INTENT)) return verified;
+        if (binding(current).calculation() == null) return verified.legacy();
+        return verified;
     }
 
     public PaymentStatus bind(String order, DmpayBinding invoice) {

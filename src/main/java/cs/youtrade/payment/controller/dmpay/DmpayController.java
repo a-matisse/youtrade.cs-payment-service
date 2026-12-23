@@ -2,10 +2,9 @@ package cs.youtrade.payment.controller.dmpay;
 
 import cs.youtrade.payment.api.PaymentMethod;
 import cs.youtrade.payment.api.TopUpType;
-import cs.youtrade.payment.service.dmpay.DmpayRates;
-import cs.youtrade.payment.controller.PaymentMethodParameter;
 import cs.youtrade.payment.controller.dmpay.dto.DmpayStatus;
 import cs.youtrade.payment.controller.dto.UserPaymentCreateDto;
+import cs.youtrade.payment.controller.PaymentMethodParameter;
 import cs.youtrade.payment.finance.FinanceAccess;
 import cs.youtrade.payment.service.dmpay.DmpayPaymentService;
 import cs.youtrade.payment.util.dmpay.DmpayWebhookAuthenticator;
@@ -39,7 +38,7 @@ public class DmpayController {
         var checkout = payments.create(project, id, amount);
         var binding = checkout.binding();
         return UserPaymentCreateDto.builder().id(id).type(TopUpType.DMPAY).amount(binding.usd())
-                .amountRub(binding.amount()).quote(DmpayRates.quote(binding.rate(), binding.created()))
+                .amountRub(binding.amount()).quote(binding.quote())
                 .url(checkout.url()).build();
     }
 

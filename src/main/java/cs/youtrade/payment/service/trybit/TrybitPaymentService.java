@@ -1,17 +1,19 @@
 package cs.youtrade.payment.service.trybit;
 
-import cs.youtrade.payment.config.PaymentProjects;
-import cs.youtrade.payment.config.TrybitCredentials;
+import cs.youtrade.payment.api.event.UserPaymentProcedureDto;
 import cs.youtrade.payment.api.PaymentStatus;
 import cs.youtrade.payment.api.TopUpType;
+import cs.youtrade.payment.config.PaymentProjects;
+import cs.youtrade.payment.config.TrybitCredentials;
 import cs.youtrade.payment.controller.dto.UserPaymentCreateDto;
-import cs.youtrade.payment.api.event.UserPaymentProcedureDto;
 import cs.youtrade.payment.controller.trybit.dto.TrybitNotificationDto;
-import cs.youtrade.payment.util.finance.FinanceIdentity;
-import cs.youtrade.payment.util.gson.PaymentEventJson;
 import cs.youtrade.payment.finance.provider.TrybitFinanceMapper;
-import cs.youtrade.payment.util.trybit.TrybitCommunicationEndpoint;
+import cs.youtrade.payment.util.finance.FinanceIdentity;
+import cs.youtrade.payment.util.finance.MoneyMath;
+import cs.youtrade.payment.util.finance.PaymentAmounts;
+import cs.youtrade.payment.util.gson.PaymentEventJson;
 import cs.youtrade.payment.util.trybit.dto.TrybitInvoice;
+import cs.youtrade.payment.util.trybit.TrybitCommunicationEndpoint;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.connection.stream.MapRecord;
@@ -23,9 +25,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.Map;
 
 import static cs.youtrade.payment.util.trybit.TrybitSignatureProcessor.validateSignature;
 
@@ -69,10 +71,13 @@ public class TrybitPaymentService {
     }
 
     public UserPaymentCreateDto createPayment(String project, String id, BigDecimal amount) {
-        if (id == null || id.isBlank() || amount == null || amount.signum() <= 0) {
+        if (id == null || id.isBlank() || !MoneyMath.fits(amount) || amount.signum() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A non-empty id and positive amount are required");
         }
         var invoice = endpoint.createPayment(projects.trybit(project), id, amount);
+        if (invoice.amountUsd() != null && amount.compareTo(invoice.amountUsd()) != 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unexpected TryBit invoice amount");
+        }
         if (invoice.link() == null || invoice.link().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "TryBit did not return a payment link");
         }
@@ -154,7 +159,7 @@ public class TrybitPaymentService {
         if (invoice.uuid() == null || invoice.uuid().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "TryBit invoice has no valid UUID");
         }
-        if (invoice.amountUsd() == null || invoice.amountUsd().signum() <= 0) {
+        if (!MoneyMath.fits(invoice.amountUsd()) || invoice.amountUsd().signum() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "TryBit invoice has no valid USD amount");
         }
     }
@@ -189,6 +194,9 @@ public class TrybitPaymentService {
     }
 
     private void publishEvent(String project, String account, TrybitInvoice invoice, PaymentStatus status) {
+        if (!TrybitFinanceMapper.supportsEvent(invoice)) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Invalid TryBit source precision");
+        }
         var finance = TrybitFinanceMapper.map(project, account, invoice, Instant.now());
         String paidAt = null;
         BigDecimal receivedUsd = null;
@@ -198,6 +206,9 @@ public class TrybitPaymentService {
             if (paidAt == null && invoice.dateFinished() != null && !invoice.dateFinished().isBlank()) {
                 log.warn("Invalid TryBit completion time for invoice {}", invoice.uuid());
             }
+        }
+        if (!PaymentAmounts.supported(invoice.amountUsd(), finance.details())) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Invalid TryBit financial precision");
         }
         var event = UserPaymentProcedureDto.builder()
                 .project(project).id(invoice.orderId()).amount(invoice.amountUsd())
