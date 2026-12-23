@@ -4,9 +4,12 @@ import cs.youtrade.payment.api.PaymentMethod;
 import cs.youtrade.payment.api.PaymentRate;
 import cs.youtrade.payment.api.PaymentRateSource;
 import cs.youtrade.payment.config.PaymentProjects;
+import cs.youtrade.payment.util.finance.MoneyMath;
 import cs.youtrade.payment.util.platega.PlategaCommunicationEndpoint;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -22,7 +25,11 @@ public class PlategaRates {
     private final PlategaCommunicationEndpoint endpoint;
 
     public PaymentRate quote(String project, PaymentMethod method) {
-        return endpoint.rate(projects.platega(project), method);
+        var quote = endpoint.rate(projects.platega(project), method);
+        if (!MoneyMath.fits(quote.rate())) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Unsupported Platega rate precision");
+        }
+        return quote;
     }
 
     public List<PaymentRate> list(String project, PaymentMethod method) {

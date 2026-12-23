@@ -30,7 +30,7 @@ public class DmpayPaymentService {
         if (amount.compareTo(terms.minimum()) < 0 || amount.compareTo(terms.maximum()) > 0) throw invalid();
         var rub = amount.setScale(2);
         var invoice = issue(credentials, order, rub);
-        var binding = verify(invoice, order, HttpStatus.BAD_GATEWAY);
+        var binding = verifiedBinding(invoice, order, HttpStatus.BAD_GATEWAY);
         if (!binding.amount().equals(rub)) throw DmpayStore.conflict();
         var state = store.bind(order, binding);
         if (!"pending".equals(invoice.status())) {
@@ -72,8 +72,9 @@ public class DmpayPaymentService {
         var prefix = project + ":";
         if (invoice.orderId() == null || !invoice.orderId().startsWith(prefix)) return;
         String id = invoice.orderId().substring(prefix.length());
-        var binding = verify(invoice, order(project, id), HttpStatus.BAD_REQUEST);
+        var order = order(project, id);
         if ("pending".equals(invoice.status())) throw invalid();
+        var binding = verifiedBinding(invoice, order, HttpStatus.BAD_REQUEST);
         try {
             publish(project, id, invoice, binding);
         } catch (ResponseStatusException ex) {
@@ -87,7 +88,7 @@ public class DmpayPaymentService {
         String order = order(project, id);
         var existing = store.forRefresh(order);
         var invoice = existing == null ? lookup(credentials, order) : endpoint.status(credentials, existing.id());
-        var binding = verify(invoice, order, HttpStatus.BAD_GATEWAY);
+        var binding = verifiedBinding(invoice, order, HttpStatus.BAD_GATEWAY);
         var status = store.bind(order, binding);
         if (!"pending".equals(invoice.status())) {
             status = publish(project, id, invoice, binding);
@@ -105,6 +106,16 @@ public class DmpayPaymentService {
     private PaymentStatus publish(String project, String id, DmpayInvoice invoice, DmpayBinding binding) {
         var event = DmpayFinanceMapper.event(project, id, binding, invoice);
         return store.publish(invoice.orderId(), binding, event);
+    }
+
+    private DmpayBinding verifiedBinding(DmpayInvoice invoice, String order, HttpStatus status) {
+        var binding = store.forCalculation(order, verify(invoice, order, status));
+        try {
+            binding.usd();
+        } catch (ArithmeticException ex) {
+            throw new ResponseStatusException(status, "Invalid DMpay valuation");
+        }
+        return binding;
     }
 
     private static DmpayBinding verify(DmpayInvoice invoice, String order, HttpStatus status) {

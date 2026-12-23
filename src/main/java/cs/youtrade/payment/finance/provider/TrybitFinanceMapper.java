@@ -20,6 +20,17 @@ import static cs.youtrade.payment.finance.provider.FinanceFields.*;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class TrybitFinanceMapper {
+    public static boolean supportsEvent(TrybitInvoice invoice) {
+        var data = invoice.details();
+        if (Boolean.TRUE.equals(bool(data, "test_mode"))) return true;
+        if (!supportedAmounts(data, "amount_paid", "amount_paid_usd")) return false;
+        if (!("paid".equals(invoice.status()) || "overpaid".equals(invoice.status()))) return true;
+        return supportedAmounts(data, "received", "received_usd")
+                && (!"merchant".equals(text(data, "side_commission")) || supportedAmounts(data, "fee", "fee_usd"))
+                && (!"merchant".equals(text(data, "side_commission_cc"))
+                    || supportedAmounts(data, "service_fee", "service_fee_usd"));
+    }
+
     public static FinanceInvoice map(String project, String account, TrybitInvoice invoice, Instant observedAt) {
         var data = invoice.details();
         var currencyData = object(data, "currency");

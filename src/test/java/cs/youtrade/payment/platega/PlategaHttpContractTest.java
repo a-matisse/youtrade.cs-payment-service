@@ -2,6 +2,7 @@ package cs.youtrade.payment.platega;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import cs.youtrade.payment.api.PaymentRate;
@@ -277,6 +278,44 @@ public class PlategaHttpContractTest {
     }
 
     @Test
+    void roundsLockedProductOnlyAtTheAccountingBoundary() throws Exception {
+        rate = "\"0.01000000000000000003\"";
+        var response = mvc.perform(createRequest(PROJECT, "1.50")).andExpect(status().isOk())
+                .andReturn().getResponse();
+        var expected = new BigDecimal("0.01500000000000000004");
+        var actual = JSON.reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+                .readTree(response.getContentAsString());
+        assertEquals(0, expected.compareTo(actual.path("amount").decimalValue()));
+        var payload = createBody.get().path("payload").asText();
+        mvc.perform(callback(PROJECT, MERCHANT, SECRET, payload, "CONFIRMED", "RUB", new BigDecimal("1.50"), 2))
+                .andExpect(status().isOk());
+        var event = ArgumentCaptor.forClass(UserPaymentProcedureDto.class);
+        verify(publisher).publish(eq(TRANSACTION), eq(payload), event.capture());
+        assertEquals(0, expected.compareTo(event.getValue().getAmount()));
+        assertEquals(expected.toPlainString(), event.getValue().getFinance().customerAmount().amountUsd());
+    }
+
+    @Test
+    void rejectsAccountingOverflowBeforeCreatingExternalInvoice() throws Exception {
+        rate = "100000000000000000";
+        mvc.perform(createRequest(PROJECT)).andExpect(status().isServiceUnavailable());
+        assertEquals(0, creations.get());
+    }
+
+    @Test
+    void legacyPayloadRetainsUnroundedValuation() throws Exception {
+        mvc.perform(createRequest(PROJECT)).andExpect(status().isOk());
+        var payload = createBody.get().path("payload").asText()
+                .replace(",\"calculation\":\"V2\"", "")
+                .replace("0.0105", "0.010500000000000000000001");
+        mvc.perform(callback(PROJECT, MERCHANT, SECRET, payload, "CONFIRMED", "RUB", 1000, 2))
+                .andExpect(status().isOk());
+        var event = ArgumentCaptor.forClass(UserPaymentProcedureDto.class);
+        verify(publisher).publish(eq(TRANSACTION), eq(payload), event.capture());
+        assertEquals(0, new BigDecimal("10.500000000000000000001").compareTo(event.getValue().getAmount()));
+    }
+
+    @Test
     void callbackUsesLockedQuoteAndPublishesOnlyObservedPaymentFacts() throws Exception {
         mvc.perform(createRequest(PROJECT)).andExpect(status().isOk());
         var payload = createBody.get().path("payload").asText();
@@ -425,9 +464,10 @@ public class PlategaHttpContractTest {
 
     private static MockHttpServletRequestBuilder callback(String project, UUID merchant, String secret,
                                                           String payload, String status, String currency,
-                                                          int amount, Number method) throws IOException {
+                                                          Number amount, Number method) throws IOException {
         var body = JSON.createObjectNode().put("id", TRANSACTION.toString()).put("status", status)
-                .put("currency", currency).put("amount", amount);
+                .put("currency", currency);
+        body.set("amount", JSON.valueToTree(amount));
         body.set("paymentMethod", JSON.valueToTree(method));
         if (payload != null) {
             body.put("payload", payload);

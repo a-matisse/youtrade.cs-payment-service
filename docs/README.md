@@ -2,6 +2,10 @@
 
 [Краткая инструкция по подключению к API и Redis](payment-api.md)
 
+## PS-006
+
+- [Единая точность расчётов и переход потребителей](PS-006/api/changes.md)
+
 ## PS-005
 
 - [DMpay для Steam Top-Up](PS-005/api/changes.md)
