@@ -1,12 +1,14 @@
 package cs.youtrade.payment.util.heleket;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.reflect.TypeToken;
 import cs.youtrade.payment.config.HeleketCredentials;
 import cs.youtrade.payment.config.PaymentProjects;
 import cs.youtrade.payment.util.heleket.dto.HeleketPaymentCreateAnsDto;
 import cs.youtrade.payment.util.communication.HttpMethod;
+import cs.youtrade.payment.util.communication.ReadFailure;
 import cs.youtrade.payment.util.communication.ReadOnlyPostRetryStrategy;
 import cs.youtrade.payment.util.communication.RestAnswer;
 import cs.youtrade.payment.util.communication.YtSyncRestClient;
@@ -85,19 +87,38 @@ public class HeleketCommunicationEndpoint implements AutoCloseable {
     }
 
     public JsonObject listInvoicePage(HeleketCredentials credentials, LocalDate from, LocalDate to, String cursor) {
+        return list(credentials, "/payment/list", from, to, cursor, " 00:00:00");
+    }
+
+    public JsonObject listPayoutPage(HeleketCredentials credentials, LocalDate from, LocalDate to, String cursor) {
+        return list(credentials, "/payout/list", from, to, cursor, " 03:00:00");
+    }
+
+    public JsonArray balances(HeleketCredentials credentials) {
+        var body = ReadFailure.require(postSigned(historyClient, "/balance", credentials, Map.of(), Map.of(),
+                TypeToken.get(JsonObject.class)));
+        if (body.get("state").getAsInt() != 0) throw new IllegalArgumentException("Invalid Heleket balance");
+        return body.getAsJsonArray("result");
+    }
+
+    private JsonObject list(HeleketCredentials credentials, String path, LocalDate from, LocalDate to,
+                            String cursor, String midnight) {
         var query = Map.<String, String>of();
         if (cursor != null) {
             query = Map.of("cursor", cursor);
         }
-        var body = Map.of("date_from", from + " 00:00:00", "date_to", to.plusDays(1) + " 00:00:00");
-        var answer = postSigned(historyClient, "/payment/list", credentials, body, query,
+        var body = Map.of("date_from", from + midnight, "date_to", to.plusDays(1) + midnight);
+        var answer = postSigned(historyClient, path, credentials, body, query,
                 new TypeToken<HeleketHistoryResponse>() {});
-        var response = answer.getResponse();
-        if (answer.getStatus() < 200 || answer.getStatus() >= 300 || response == null
-                || response.state() == null || response.state() != 0 || response.result() == null) {
+        var response = ReadFailure.require(answer);
+        if (response.state() == null || response.state() != 0 || response.result() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Heleket history request failed");
         }
-        return response.result();
+        var result = response.result();
+        if (result.has("merchant_uuid") && !credentials.merchantId().equalsIgnoreCase(result.get("merchant_uuid").getAsString())) {
+            throw new ReadFailure(403, 60);
+        }
+        return result;
     }
 
     private <T> RestAnswer<T> postSigned(

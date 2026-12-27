@@ -12,6 +12,7 @@ import java.util.Set;
 
 public final class TrybitInvoiceDeserializer implements JsonDeserializer<TrybitInvoice> {
     private static final Set<String> FINANCE_FIELDS = Set.of(
+            "amount_in_fiat", "fiat_currency",
             "created", "expiry_date", "currency", "amount_paid", "amount_paid_usd", "received", "received_usd",
             "tx_list", "test_mode", "side_commission", "side_commission_cc", "fee", "fee_usd", "service_fee", "service_fee_usd"
     );

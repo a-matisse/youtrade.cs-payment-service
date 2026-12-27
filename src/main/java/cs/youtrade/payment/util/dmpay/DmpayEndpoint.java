@@ -1,9 +1,11 @@
 package cs.youtrade.payment.util.dmpay;
 
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonObject;
 import com.google.gson.reflect.TypeToken;
 import cs.youtrade.payment.config.DmpayCredentials;
 import cs.youtrade.payment.util.communication.HttpMethod;
+import cs.youtrade.payment.util.communication.ReadFailure;
 import cs.youtrade.payment.util.communication.RestAnswer;
 import cs.youtrade.payment.util.communication.YtSyncRestClient;
 import cs.youtrade.payment.util.dmpay.dto.DmpayInvoice;
@@ -26,8 +28,12 @@ import java.util.UUID;
 public class DmpayEndpoint {
     private volatile Instant retryAt = Instant.MIN;
     private final YtSyncRestClient client;
+    private final YtSyncRestClient history;
+    private long minute;
+    private int requests;
 
     public DmpayEndpoint(@Value("${youtrade.payment.dmpay.base-url}") String baseUrl) {
+        history = YtSyncRestClient.forHistory(baseUrl);
         client = YtSyncRestClient.forPaymentsWithoutRedirects(baseUrl);
     }
 
@@ -72,11 +78,43 @@ public class DmpayEndpoint {
         return get(credentials, "/payments/" + id, Map.of(), DmpayInvoice.class);
     }
 
+    public JsonObject owner(String readKey) {
+        return get(history, readKey, "/me", Map.of(), JsonObject.class);
+    }
+
+    public JsonObject balance(String readKey) {
+        return get(history, readKey, "/payments/balance", Map.of(), JsonObject.class);
+    }
+
+    public JsonObject page(String readKey, boolean payments, int offset, int limit) {
+        String path = payments ? "/payments" : "/transactions";
+        return get(history, readKey, path, Map.of("offset", String.valueOf(offset), "limit", String.valueOf(limit)),
+                JsonObject.class);
+    }
+
+    private synchronized void reserveRead() {
+        long now = Instant.now().getEpochSecond();
+        if (minute != now / 60) {
+            minute = now / 60;
+            requests = 0;
+        }
+        // Keep reconciliation below the dedicated key quota on a single instance.
+        if (++requests > 4) throw new ReadFailure(429, 60 - now % 60);
+    }
+
     private <T> T get(DmpayCredentials credentials, String path, Map<String, String> params, Class<T> type) {
-        checkLimit();
+        return get(client, credentials.apiKey(), path, params, type);
+    }
+
+    private <T> T get(YtSyncRestClient transport, String key, String path,
+                      Map<String, String> params, Class<T> type) {
+        if (transport == history) reserveRead();
+        else checkLimit();
         try {
-            var headers = Map.of("Authorization", "Bearer " + credentials.apiKey());
-            return body(client.fetchFromApi(HttpMethod.GET, path, headers, params, TypeToken.get(type)), 200);
+            var headers = Map.of("Authorization", "Bearer " + key);
+            var answer = transport.fetchFromApi(HttpMethod.GET, path, headers, params, TypeToken.get(type));
+            if (transport == history) return ReadFailure.require(answer);
+            return body(answer, 200);
         } catch (JsonParseException ex) {
             throw invalidResponse();
         }
@@ -109,6 +147,8 @@ public class DmpayEndpoint {
 
     @PreDestroy
     public void close() throws IOException {
-        client.close();
+        try (client; history) {
+            // Each client owns its pool.
+        }
     }
 }

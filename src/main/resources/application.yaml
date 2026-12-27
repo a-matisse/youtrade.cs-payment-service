@@ -15,6 +15,24 @@ youtrade:
   payment:
     finance:
       cursor-secret: ${FINANCE_CURSOR_SECRET:}
+      wallets:
+        heleket:
+          lis-tm: ${FINANCE_LIS_TM_HELEKET_MERCHANT:}
+          twister-pay: ${FINANCE_TWISTER_PAY_HELEKET_MERCHANT:}
+        payouts:
+          lis-tm: ${FINANCE_LIS_TM_HELEKET_PAYOUT_KEY:}
+          twister-pay: ${FINANCE_TWISTER_PAY_HELEKET_PAYOUT_KEY:}
+        trybit:
+          lis-tm: ${FINANCE_LIS_TM_TRYBIT_SHOP:}
+          twister-pay: ${FINANCE_TWISTER_PAY_TRYBIT_SHOP:}
+        platega:
+          lis-tm: ${FINANCE_LIS_TM_PLATEGA_MERCHANT:}
+          twister-pay: ${FINANCE_TWISTER_PAY_PLATEGA_MERCHANT:}
+        dmpay-key: ${FINANCE_TWISTER_PAY_DMPAY_API_KEY:}
+        dmpay-owner: ${FINANCE_TWISTER_PAY_DMPAY_OWNER:}
+        stars-bot: ${FINANCE_LIS_TM_STARS_BOT:}
+        stars-url: ${FINANCE_STARS_URL:}
+        stars-token: ${FINANCE_STARS_TOKEN:}
       tokens:
         lis-tm: ${FINANCE_LIS_TM_TOKEN:}
         twister-pay: ${FINANCE_TWISTER_PAY_TOKEN:}

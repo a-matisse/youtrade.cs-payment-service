@@ -15,6 +15,7 @@
 
 | Задача | План | Контракт | Результат |
 | --- | --- | --- | --- |
+| [PS-008](tasks/PS-008/) | [Сверка кошельков](tasks/PS-008/architecture/plan.md) | [API](tasks/PS-008/api/changes.md) | [Итог](tasks/PS-008/result.md) |
 | [PS-007](tasks/PS-007/) | [Запрет создания счетов Trybit](tasks/PS-007/architecture/plan.md) | [API](tasks/PS-007/api/changes.md) | [Итог](tasks/PS-007/result.md) |
 | [PS-006](tasks/PS-006/) | [Единая точность расчётов](tasks/PS-006/architecture/plan.md) | [Переход потребителей](tasks/PS-006/api/changes.md) | [Итог](tasks/PS-006/result.md) |
 | [PS-005](tasks/PS-005/) | [DMpay для Steam Top-Up](tasks/PS-005/architecture/plan.md) | [API](tasks/PS-005/api/changes.md) | [Итог](tasks/PS-005/result.md) |

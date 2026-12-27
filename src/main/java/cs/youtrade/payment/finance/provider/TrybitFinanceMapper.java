@@ -3,6 +3,7 @@ package cs.youtrade.payment.finance.provider;
 import com.google.gson.JsonObject;
 import cs.youtrade.payment.api.TopUpType;
 import cs.youtrade.payment.util.finance.FinanceIdentity;
+import cs.youtrade.payment.util.finance.MoneyMath;
 import cs.youtrade.payment.api.finance.FinanceDirection;
 import cs.youtrade.payment.finance.dto.FinanceInvoice;
 import cs.youtrade.payment.api.finance.FinanceKind;
@@ -72,7 +73,9 @@ public final class TrybitFinanceMapper {
         var details = new PaymentFinance(1, null, observedAt.toString(), providerId, account, sourceRef, status, null,
                 iso(createdAt), iso(expiresAt), iso(occurredAt), text(object(currencyData, "network"), "code"),
                 transactionIds(data, "tx_list"), customer, merchant, fees, null, movement, kind, direction);
-        return new FinanceInvoice(orderId, createdAt, receivedUsd, details);
+        var valuation = MoneyMath.fits(invoice.amountUsd()) ? invoice.amountUsd() : null;
+        var nominal = money(positive(data, "amount_in_fiat"), text(data, "fiat_currency"), valuation, "TRYBIT.amount_usd");
+        return new FinanceInvoice(orderId, createdAt, receivedUsd, details, nominal, testInvoice);
     }
 
     private static boolean validOrder(String id) {

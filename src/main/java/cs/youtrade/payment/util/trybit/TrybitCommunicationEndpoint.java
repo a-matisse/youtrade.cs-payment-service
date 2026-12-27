@@ -1,9 +1,11 @@
 package cs.youtrade.payment.util.trybit;
 
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonObject;
 import com.google.gson.reflect.TypeToken;
 import cs.youtrade.payment.config.TrybitCredentials;
 import cs.youtrade.payment.util.communication.HttpMethod;
+import cs.youtrade.payment.util.communication.ReadFailure;
 import cs.youtrade.payment.util.communication.RestAnswer;
 import cs.youtrade.payment.util.communication.YtSyncRestClient;
 import cs.youtrade.payment.util.trybit.dto.TrybitApiResponse;
@@ -40,6 +42,11 @@ public class TrybitCommunicationEndpoint implements AutoCloseable {
                 "shop_id", credentials.shopId(), "amount", amount, "currency", "USD", "order_id", id,
                 "add_fields", Map.of("time_to_pay", Map.of("hours", 1, "minutes", 0))
         ), new TypeToken<TrybitApiResponse<TrybitInvoice>>() {});
+    }
+
+    public List<JsonObject> balances(TrybitCredentials credentials) {
+        return response(historyClient, credentials, "/merchant/wallet/balance/all", null,
+                new TypeToken<TrybitApiResponse<List<JsonObject>>>() {}).result();
     }
 
     public TrybitInvoice getInvoice(TrybitCredentials credentials, String invoiceId) {
@@ -83,7 +90,7 @@ public class TrybitCommunicationEndpoint implements AutoCloseable {
         } catch (JsonParseException e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Invalid TryBit response");
         }
-        var response = answer.getResponse();
+        var response = client == historyClient ? ReadFailure.require(answer) : answer.getResponse();
         if (answer.getStatus() < 200 || answer.getStatus() >= 300 || response == null
                 || !"success".equals(response.status()) || response.result() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "TryBit API request failed");

@@ -111,6 +111,15 @@ public class PaymentProjects {
         return requireProject(project).trybit() != null;
     }
 
+    public boolean hasPlatega(String project) {
+        return requireProject(project).platega() != null;
+    }
+
+    public boolean hasDmpay(String project) {
+        var credentials = requireProject(project).dmpay();
+        return TWISTER_PAY.equals(project) && credentials != null && credentials.configured();
+    }
+
     public boolean sharesHeleketKey(String name) {
         var key = heleket(name).apiKey();
         return projects.entrySet().stream().anyMatch(entry ->

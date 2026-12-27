@@ -2,6 +2,10 @@
 
 Подключайтесь к внутреннему адресу `http://<payment-service-host>:17555`. Определение методов, котировки и создание счетов не требуют заголовка `Authorization`. Финансовая сверка требует проектный Bearer-токен. Во всех запросах необходим query-параметр `project`. Поддерживаются `lis-tm` и `twister-pay`.
 
+## Сверка кошельков
+
+GET `/payment/finance/capabilities`, `/payment/finance/balances` и `/payment/finance/v2/movements` используют тот же проектный Bearer. [Договор PS-008](../tasks/PS-008/api/changes.md) · [OpenAPI и примеры](../tasks/PS-008/api/finance.openapi.json). Существующая история v1 и события работают по прежнему договору.
+
 ## Доступные способы оплаты
 
 ```http
