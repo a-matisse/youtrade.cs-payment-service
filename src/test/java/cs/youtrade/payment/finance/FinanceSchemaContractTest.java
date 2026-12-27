@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class FinanceSchemaContractTest {
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final Path CONTRACTS = Path.of("docs", "PS-001", "api");
+    private static final Path CONTRACTS = Path.of("docs", "tasks", "PS-001", "api");
     private static final Map<String, String> SHARED_SCHEMAS = Map.of(
             "PositiveDecimal", "positiveDecimal", "FinanceMoney", "money", "PaymentFinance", "finance"
     );

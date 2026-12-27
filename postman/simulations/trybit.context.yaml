@@ -37,7 +37,7 @@ observed:
   - A separate opt-in live check created and read unpaid USD 1.00 invoice INV-SRDS4ITE.
   - On 2026-12-11, PS-001 used the real local HTTP client against both payment list mocks. The request log showed TryBit offsets 0 and 100. The integration test asserted the same movement ID in the HTTP page and the mocked Redis record for each provider. The saved collection passed all five requests against the packaged application.
   - On the PS-001 round-3 run, the Heleket fixture returned 503 then 200 for one ownership lookup and 503 twice for another. The service published one event only in the first case. An invoice-create request saw a single 503 without replay. All of these calls used synthetic invoices.
-  - Independent PS-001 QA on 2026-12-11 reproduced the local retry behavior and TryBit offsets 0 and 100, verified the unchanged movement IDs against mocked Redis events, and passed all five packaged-service collection checks. Evidence is in docs/PS-001/testing/results.md. This does not establish live provider behavior.
+  - Independent PS-001 QA on 2026-12-11 reproduced the local retry behavior and TryBit offsets 0 and 100, verified the unchanged movement IDs against mocked Redis events, and passed all five packaged-service collection checks. Evidence is in docs/tasks/PS-001/testing/results.md. This does not establish live provider behavior.
 unverified:
   - Actual provider webhook delivery, retry behavior and real blockchain payments.
   - The timezone of TryBit date_finished has not been verified against a live completed invoice. The service assumes UTC, as documented for other invoice timestamps.

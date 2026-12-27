@@ -1,38 +1,34 @@
 # Документация платёжного сервиса
 
-[Краткая инструкция по подключению к API и Redis](payment-api.md)
+[Инструкции для агентов](agent-instructions/README.md) · [Настройка и запуск](../README.md) · [Карта развития](roadmap/roadmap.md) · [Идеи и отложенные проверки](roadmap/backlog.md)
 
-## PS-007
+## Справочники
 
-- [Запрет создания счетов Trybit](PS-007/api/changes.md)
+- [Подключение к HTTP API и Redis](reference/payment-api.md)
+- [Провайдеры и источники финансовых данных](reference/payment-providers.md)
+- [Точность денежных расчётов](reference/financial-precision.md)
+- [OpenAPI сверки](tasks/PS-001/api/finance.openapi.json) · [JSON Schema события Redis](tasks/PS-001/api/payment-event.schema.json)
 
-## PS-006
+## Задачи по веткам
 
-- [Единая точность расчётов и переход потребителей](PS-006/api/changes.md)
+В [каталоге задач](tasks/) собраны планы, изменения контрактов, раунды реализации и ревью, проверки и учёт. Промежуточные резюме прежних раундов сохранены в подразделах history. Номера строк и состав исторических проверок относятся к указанным в отчётах версиям. Ссылки на target требуют локальных артефактов, ссылки на соседние проекты — соответствующих рабочих копий.
 
-## PS-005
+| Задача | План | Контракт | Результат |
+| --- | --- | --- | --- |
+| [PS-007](tasks/PS-007/) | [Запрет создания счетов Trybit](tasks/PS-007/architecture/plan.md) | [API](tasks/PS-007/api/changes.md) | [Итог](tasks/PS-007/result.md) |
+| [PS-006](tasks/PS-006/) | [Единая точность расчётов](tasks/PS-006/architecture/plan.md) | [Переход потребителей](tasks/PS-006/api/changes.md) | [Итог](tasks/PS-006/result.md) |
+| [PS-005](tasks/PS-005/) | [DMpay для Steam Top-Up](tasks/PS-005/architecture/plan.md) | [API](tasks/PS-005/api/changes.md) | [Итог](tasks/PS-005/result.md) |
+| [PS-004](tasks/PS-004/) | [Platega и котировки](tasks/PS-004/architecture/plan.md) | [HTTP и Redis](tasks/PS-004/api/changes.md) | [Итог](tasks/PS-004/result.md) |
+| [PS-003](tasks/PS-003/) | [Входы Maven в Docker](tasks/PS-003/architecture/plan.md) | Без изменения API | [Итог](tasks/PS-003/result.md) |
+| [PS-001](tasks/PS-001/) | [Финансовая сверка](tasks/PS-001/architecture/plan.md) | [HTTP и Redis](tasks/PS-001/api/changes.md) | [Итог](tasks/PS-001/result.md) |
 
-- [DMpay для Steam Top-Up](PS-005/api/changes.md)
+## Работы в main
 
-## PS-004
+- [27.12.2026 · Регламент и перенос документации](maintenance/2026-12/2026-12-27-agents-port/result.md)
+- [26.12.2026 · Пропуск оплаты DMpay](maintenance/2026-12/2026-12-26-dmpay/result.md) · [Поручение Steam Top-Up](maintenance/2026-12/2026-12-26-dmpay/steam-topup.md)
+- [11.12.2026 · Первая адаптация правил](maintenance/2026-12/2026-12-11-agents-port/result.md)
 
-- [Platega, котировки и события для потребителей](PS-004/api/changes.md)
-- [Архитектурный план](PS-004/architecture/plan.md)
+## Архив патчей
 
-## PS-001
-
-- [Изменения HTTP и Redis для потребителей](PS-001/api/changes.md)
-- [Каталог провайдеров и источников финансовых данных](payment-providers.md)
-
-## Патч от 28.11.2026
-
-- [Время оплаты TryBit в событиях Redis](patch-20261128/api-update-20261128/payment-paid-at.md)
-
-## Патч от 25.11.2026
-
-Сервис поддерживает два проекта, `lis-tm` и `twister-pay`. Патч меняет создание платежей и добавляет проект в события Redis.
-
-- [Контракт для клиентов API и потребителей Redis](patch-20261125/api-update-20261125/payment-projects.md)
-- [Порядок выкладки и проверки](patch-20261125/deployment.md)
-
-Настройки провайдеров и команды для локальной проверки приведены в [README сервиса](../README.md).
+- 28.11.2026 · [Время оплаты TryBit в событиях Redis](archive/patch-20261128/api-update-20261128/payment-paid-at.md)
+- 25.11.2026 · [Проекты lis-tm и twister-pay в запросах и событиях](archive/patch-20261125/api-update-20261125/payment-projects.md) · [Выкладка и проверка](archive/patch-20261125/deployment.md) · [Настройки вебхуков Nginx](archive/patch-20261125/nginx-payment-webhooks.md)

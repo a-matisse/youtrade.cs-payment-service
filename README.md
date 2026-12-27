@@ -4,7 +4,7 @@ Creates hosted payment links and publishes provider notifications to the existin
 Redis Stream (`youtrade-payment`, field `payload`). The consumer applies balance
 updates and must handle redelivery idempotently by `project` and order `id`.
 
-[Patch documentation and API changes](docs/README.md)
+[Documentation, API changes and project instructions](docs/README.md)
 
 ## Payment projects
 
@@ -158,12 +158,12 @@ For twister-pay configure TWISTER_PAY_DMPAY_API_KEY and TWISTER_PAY_DMPAY_WEBHOO
 Register the HTTPS URL ending in /webhook/dmpay/twister-pay in the DMpay dashboard.
 Forward the raw body, X-DMpay-Signature and X-DMpay-Delivery without redirects.
 Spring imports local .env. Build from a separate clean context containing only
-Dockerfile, pom.xml, src, the two PS-001 schemas and a dummy default.env containing
+Dockerfile, pom.xml, src, both schemas in `docs/tasks/PS-001/api/` and a dummy default.env containing
 TWISTER_PAY_DMPAY_ENABLED=false. Dockerfile copies that file into the image.
 Never build from a directory with live secrets. For Compose, keep docker-compose.yaml
 and its runtime default.env in a separate deployment directory outside the build
 context. Supply real keys only at runtime.
-Set TWISTER_PAY_DMPAY_ENABLED=true only after [Steam Top-Up integration](docs/PS-005/api/changes.md).
+Set TWISTER_PAY_DMPAY_ENABLED=true only after [Steam Top-Up integration](docs/tasks/PS-005/api/changes.md).
 Turning off creation keeps webhook and authenticated refresh available with both keys.
 Keep Redis bindings for 30 days by default (DMPAY_INVOICE_RETENTION_DAYS).
 Run the local fixture with `-Ddmpay.test.redis.port=<isolated-loopback-port>`.
@@ -182,7 +182,7 @@ the complete rate list for SBP, including the accounting RUB-to-USD rate.
 It does not create an invoice. Platega invoices lock the quote used at
 creation. The USD accounting equivalent uses nominal USDT-to-USD parity,
 not a market USD quote or actual merchant settlement.
-[HTTP and Redis contracts](docs/PS-004/api/changes.md)
+[HTTP and Redis contracts](docs/tasks/PS-004/api/changes.md)
 
 ## Finance reconciliation
 
@@ -192,8 +192,8 @@ It does not require an additional provider request. For period reconciliation,
 use the read-only `GET /payment/finance/movements` endpoint with a project-specific
 Bearer token and a separately configured cursor signing secret.
 
-[Consumer contract](docs/PS-001/api/changes.md) ·
-[Provider sources and limitations](docs/payment-providers.md)
+[Consumer contract](docs/tasks/PS-001/api/changes.md) ·
+[Provider sources and limitations](docs/reference/payment-providers.md)
 
 ## Verification
 
@@ -217,12 +217,12 @@ Finance tests verify the same movement ID in HTTP and the Redis event for each
 provider and read the second TryBit page. Redis writes are mocked and their payload
 is asserted. The [saved Postman collection](postman/collections/payment-finance/)
 can also run against the packaged service backed by the same local simulation.
-[Local finance QA](docs/PS-001/testing/results.md)
+[Local finance QA](docs/tasks/PS-001/testing/results.md)
 
 The Platega HTTP contract test starts an in-process provider fixture and never
 uses a real account. To run the Platega stream transition and replay tests as well,
 start an isolated Redis on loopback and set `-Dplatega.test.redis.port=<port>`.
-Those tests are skipped without the port. [Platega QA](docs/PS-004/testing/results.md)
+Those tests are skipped without the port. [Platega QA](docs/tasks/PS-004/testing/results.md)
 
 The separate `mvn -Dtrybit.live-check=true -Dtest=TrybitLiveApiTest test` check reads
 credentials from `.env` and creates **one new unpaid USD 1.00 invoice per run** at

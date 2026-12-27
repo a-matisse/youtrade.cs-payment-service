@@ -324,7 +324,7 @@ public class DmpayContractTest {
         assertFalse(paid.has("receivedAmountUsd"));
         assertFalse(paid.path("finance").has("movementId"));
         var schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
-                .getSchema(JSON.readTree(Path.of("docs/PS-001/api/payment-event.schema.json").toFile()));
+                .getSchema(JSON.readTree(Path.of("docs/tasks/PS-001/api/payment-event.schema.json").toFile()));
         assertTrue(schema.validate(paid).isEmpty());
     }
 
