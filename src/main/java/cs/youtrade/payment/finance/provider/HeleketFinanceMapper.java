@@ -69,7 +69,8 @@ public final class HeleketFinanceMapper {
         var details = new PaymentFinance(1, null, observedAt.toString(), providerId, account, sourceRef, status, finalInvoice,
                 iso(createdAt), epochSeconds(payment, "expired_at"), null, text(payment, "network"), transactionIds,
                 customer, merchant, null, conversion(conversionData, payerCurrency), movement, kind, direction);
-        return new FinanceInvoice(invoiceId, createdAt, receivedUsd, details);
+        var nominal = money(positive(payment, "amount"), text(payment, "currency"), null, null);
+        return new FinanceInvoice(invoiceId, createdAt, receivedUsd, details, nominal, false);
     }
 
     private static FinanceMoney creditedAmount(JsonObject payment, JsonObject conversion, String payerCurrency) {

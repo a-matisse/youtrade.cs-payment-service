@@ -8,6 +8,7 @@ import cs.youtrade.payment.api.PaymentRate;
 import cs.youtrade.payment.api.PaymentRateSource;
 import cs.youtrade.payment.config.PlategaCredentials;
 import cs.youtrade.payment.util.communication.HttpMethod;
+import cs.youtrade.payment.util.communication.ReadFailure;
 import cs.youtrade.payment.util.communication.RestAnswer;
 import cs.youtrade.payment.util.communication.YtSyncRestClient;
 import cs.youtrade.payment.util.finance.ProviderDecimal;
@@ -24,6 +25,7 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 
 @Component
@@ -34,11 +36,18 @@ public class PlategaCommunicationEndpoint {
 
     private final YtSyncRestClient payments;
     private final YtSyncRestClient rates;
+    private final YtSyncRestClient history;
 
     public PlategaCommunicationEndpoint(@Value("${youtrade.payment.platega.base-url}") String baseUrl,
                                         @Value("${youtrade.payment.platega.rate-base-url}") String rateBaseUrl) {
         payments = YtSyncRestClient.forPaymentsWithoutRedirects(baseUrl);
+        history = YtSyncRestClient.forHistory(baseUrl);
         rates = YtSyncRestClient.forPaymentsWithoutRedirects(rateBaseUrl);
+    }
+
+    public List<JsonObject> balances(PlategaCredentials credentials) {
+        return ReadFailure.require(history.fetchFromApi(HttpMethod.GET, "/balance/all", headers(credentials),
+                Map.of(), new TypeToken<List<JsonObject>>() {}));
     }
 
     public PaymentRate rate(PlategaCredentials credentials, PaymentMethod method) {
@@ -160,10 +169,8 @@ public class PlategaCommunicationEndpoint {
 
     @PreDestroy
     public void close() throws IOException {
-        try {
-            payments.close();
-        } finally {
-            rates.close();
+        try (payments; rates; history) {
+            // Each client owns its pool.
         }
     }
 }

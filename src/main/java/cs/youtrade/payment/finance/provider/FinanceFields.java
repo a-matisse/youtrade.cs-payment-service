@@ -70,6 +70,13 @@ public final class FinanceFields {
         return amount;
     }
 
+    public static BigDecimal exactField(JsonObject object, String field) {
+        if (!object.has(field) || object.get(field).isJsonNull()) return null;
+        var value = decimal(object, field);
+        if (!MoneyMath.fits(value)) throw new IllegalArgumentException("Invalid amount");
+        return value;
+    }
+
     public static BigDecimal positive(JsonObject object, String field) {
         BigDecimal value = decimal(object, field);
         if (value != null && value.signum() > 0) {

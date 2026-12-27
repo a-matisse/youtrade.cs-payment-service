@@ -38,12 +38,22 @@ public class FinanceCursorCodec {
         }
     }
 
-    public String encode(FinanceCursor cursor) {
+    public String encode(Object cursor) {
         String encoded = ENCODER.encodeToString(GSON.toJson(cursor).getBytes(StandardCharsets.UTF_8));
-        return encoded + "." + ENCODER.encodeToString(sign(encoded));
+        String value = encoded + "." + ENCODER.encodeToString(sign(encoded));
+        if (value.length() > MAX_CURSOR_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Oversized finance cursor");
+        }
+        return value;
     }
 
     public FinanceCursor decode(String value, String scope) {
+        var result = decodeSigned(value, FinanceCursor.class);
+        if (!result.validFor(scope)) throw invalid();
+        return result;
+    }
+
+    <T> T decodeSigned(String value, Class<T> type) {
         if (value.isBlank() || value.length() > MAX_CURSOR_LENGTH) {
             throw invalid();
         }
@@ -53,8 +63,8 @@ public class FinanceCursorCodec {
                 throw invalid();
             }
             String json = new String(DECODER.decode(parts[0]), StandardCharsets.UTF_8);
-            var result = GSON.fromJson(json, FinanceCursor.class);
-            if (result == null || !result.validFor(scope)) {
+            var result = GSON.fromJson(json, type);
+            if (result == null) {
                 throw invalid();
             }
             return result;

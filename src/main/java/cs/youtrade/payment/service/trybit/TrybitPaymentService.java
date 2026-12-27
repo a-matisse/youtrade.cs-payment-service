@@ -44,14 +44,6 @@ public class TrybitPaymentService {
         CANCELLATIONS_ONLY
     }
 
-    private static final Map<String, PaymentStatus> INVOICE_STATUSES = Map.of(
-            "paid", PaymentStatus.COMPLETED,
-            "overpaid", PaymentStatus.COMPLETED,
-            "created", PaymentStatus.PENDING,
-            "partial", PaymentStatus.PENDING,
-            "canceled", PaymentStatus.CANCELLED,
-            "failed", PaymentStatus.CANCELLED
-    );
     private final TrybitCommunicationEndpoint endpoint;
     private final RedisTemplate<String, String> redisTemplate;
     private final String redisStreamName;
@@ -155,7 +147,7 @@ public class TrybitPaymentService {
             return false;
         }
         return mode == InvoiceProcessingMode.ALL_STATUSES || (invoice.status() != null
-                && INVOICE_STATUSES.get(invoice.status()) == PaymentStatus.CANCELLED);
+                && TrybitInvoice.paymentStatus(invoice.status()) == PaymentStatus.CANCELLED);
     }
 
     private void validateInvoice(TrybitInvoice invoice) {
@@ -168,7 +160,7 @@ public class TrybitPaymentService {
     }
 
     private PaymentStatus decidePaymentStatus(String providerStatus) {
-        PaymentStatus status = providerStatus == null ? null : INVOICE_STATUSES.get(providerStatus);
+        PaymentStatus status = TrybitInvoice.paymentStatus(providerStatus);
         if (status == null) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unknown TryBit invoice status");
         }

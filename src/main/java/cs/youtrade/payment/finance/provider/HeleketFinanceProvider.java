@@ -1,5 +1,6 @@
 package cs.youtrade.payment.finance.provider;
 
+import com.google.gson.JsonObject;
 import cs.youtrade.payment.config.PaymentProjects;
 import cs.youtrade.payment.api.TopUpType;
 import cs.youtrade.payment.util.finance.FinanceIdentity;
@@ -37,6 +38,20 @@ public class HeleketFinanceProvider implements FinanceProvider {
     public ProviderPage fetch(String project, LocalDate from, LocalDate to, String cursor, Instant observedAt) {
         var credentials = projects.heleket(project);
         var source = endpoint.listInvoicePage(credentials, from, to, cursor);
+        String nextCursor = next(source, cursor);
+        var items = source.getAsJsonArray("items");
+        String account = FinanceIdentity.account(type(), credentials.merchantId());
+        var invoices = new ArrayList<FinanceInvoice>();
+        for (var item : items) {
+            if (!item.isJsonObject()) {
+                throw new IllegalArgumentException("Invalid Heleket invoice");
+            }
+            invoices.add(HeleketFinanceMapper.map(project, account, item.getAsJsonObject(), observedAt));
+        }
+        return new ProviderPage(List.copyOf(invoices), nextCursor);
+    }
+
+    static String next(JsonObject source, String cursor) {
         if (!source.has("items") || !source.get("items").isJsonArray()
                 || !source.has("paginate") || !source.get("paginate").isJsonObject()) {
             throw new IllegalArgumentException("Invalid Heleket page");
@@ -56,14 +71,6 @@ public class HeleketFinanceProvider implements FinanceProvider {
                 throw new IllegalArgumentException("Invalid Heleket pagination");
             }
         }
-        String account = FinanceIdentity.account(type(), credentials.merchantId());
-        var invoices = new ArrayList<FinanceInvoice>();
-        for (var item : items) {
-            if (!item.isJsonObject()) {
-                throw new IllegalArgumentException("Invalid Heleket invoice");
-            }
-            invoices.add(HeleketFinanceMapper.map(project, account, item.getAsJsonObject(), observedAt));
-        }
-        return new ProviderPage(List.copyOf(invoices), nextCursor);
+        return nextCursor;
     }
 }

@@ -6,6 +6,7 @@ import cs.youtrade.payment.util.gson.GsonConfig;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.java.Log;
 import org.apache.hc.client5.http.HttpRequestRetryStrategy;
+import org.apache.hc.client5.http.config.ConnectionConfig;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
@@ -54,10 +55,12 @@ public class YtSyncRestClient implements AutoCloseable {
 
     public static YtSyncRestClient forHistory(String baseUrl) {
         var pool = PoolingHttpClientConnectionManagerBuilder.create()
+                .setDefaultConnectionConfig(ConnectionConfig.custom().setConnectTimeout(Timeout.ofSeconds(3)).build())
                 .setMaxConnTotal(HISTORY_POOL_SIZE)
                 .setMaxConnPerRoute(HISTORY_POOL_SIZE)
                 .build();
-        var client = providerClient(HISTORY_LEASE_TIMEOUT).disableAutomaticRetries().setConnectionManager(pool).build();
+        var client = providerClient(HISTORY_LEASE_TIMEOUT).disableAutomaticRetries()
+                .disableRedirectHandling().setConnectionManager(pool).build();
         return new YtSyncRestClient(baseUrl, client);
     }
 

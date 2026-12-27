@@ -186,6 +186,11 @@ not a market USD quote or actual merchant settlement.
 
 ## Finance reconciliation
 
+[Wallet reconciliation](docs/tasks/PS-008/api/changes.md) adds project-scoped capabilities, balances and v2 history.
+See the [OpenAPI examples](docs/tasks/PS-008/api/finance.openapi.json) and
+[dedicated wallet settings](.env.example). Leave shared wallets unbound.
+The Docker build also requires the PS-008 OpenAPI file for contract tests.
+
 The existing Redis event can carry the confirmed amount paid by the customer and
 a versioned `finance` block with merchant credit, currency, fees and identifiers.
 It does not require an additional provider request. For period reconciliation,

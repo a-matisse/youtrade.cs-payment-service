@@ -1,5 +1,6 @@
 package cs.youtrade.payment.finance;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -10,7 +11,8 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.regex.Pattern;
 
-public record FinanceWindow(LocalDate from, LocalDate to, int limit) {
+public record FinanceWindow(@JsonFormat(shape = JsonFormat.Shape.STRING) LocalDate from,
+                            @JsonFormat(shape = JsonFormat.Shape.STRING) LocalDate to, int limit) {
     private static final int MAX_LIMIT = 100;
     private static final int MAX_DAYS = 31;
     private static final Pattern ISO_DAY = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");

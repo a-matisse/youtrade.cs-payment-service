@@ -8,6 +8,7 @@ WORKDIR /app
 COPY pom.xml .
 COPY src ./src
 COPY docs/tasks/PS-001/api/finance.openapi.json docs/tasks/PS-001/api/payment-event.schema.json ./docs/tasks/PS-001/api/
+COPY docs/tasks/PS-008/api/finance.openapi.json ./docs/tasks/PS-008/api/
 # Копируем default.env (убедись, что файл рядом с Dockerfile)
 COPY default.env /app/default.env
 

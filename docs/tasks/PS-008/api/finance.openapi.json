@@ -1,0 +1,1348 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Payment Service · сверка PS-008",
+    "version": "2.0.0",
+    "description": "Окно создания в UTC до 31 дня включительно. Примеры истории показывают последние страницы. Параметры курсора неизменны."
+  },
+  "security": [
+    {
+      "projectBearer": []
+    }
+  ],
+  "paths": {
+    "/payment/finance/capabilities": {
+      "get": {
+        "operationId": "capabilities",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "lis-tm",
+                "twister-pay"
+              ]
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Границы и ограничения источника входят в ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Capability"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос или курсор"
+          },
+          "401": {
+            "description": "Недействительный токен"
+          },
+          "403": {
+            "description": "Чужой проект"
+          }
+        }
+      }
+    },
+    "/payment/finance/balances": {
+      "get": {
+        "operationId": "balances",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "lis-tm",
+                "twister-pay"
+              ]
+            },
+            "required": true
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DMPAY",
+                "HELEKET",
+                "PLATEGA",
+                "TELEGRAM",
+                "TRYBIT"
+              ]
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Границы и ограничения источника входят в ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BalanceSnapshot"
+                  }
+                },
+                "examples": {
+                  "DMPAY": {
+                    "value": [
+                      {
+                        "source": {
+                          "project": "twister-pay",
+                          "provider": "DMPAY",
+                          "accountId": "dmpay-example",
+                          "attribution": "DEDICATED_OWNER",
+                          "balance": "AVAILABLE",
+                          "history": "AVAILABLE",
+                          "withdrawals": "UNVERIFIED",
+                          "streams": [
+                            "PAYMENTS",
+                            "TRANSACTIONS"
+                          ],
+                          "limitations": [
+                            "OFFSET_FULL_SCAN",
+                            "DEPOSIT_MAY_DUPLICATE_PAYMENT",
+                            "EXTERNAL_PAYOUTS_UNVERIFIED"
+                          ]
+                        },
+                        "status": "AVAILABLE",
+                        "observedAt": "2026-12-27T08:00:00Z",
+                        "retryAfterSeconds": null,
+                        "balances": [
+                          {
+                            "currency": "USDT",
+                            "network": null,
+                            "total": "10",
+                            "withdrawable": null,
+                            "frozen": null,
+                            "pending": "2",
+                            "composition": "PENDING_EXCLUDED"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "HELEKET": {
+                    "value": [
+                      {
+                        "source": {
+                          "project": "lis-tm",
+                          "provider": "HELEKET",
+                          "accountId": "heleket-example",
+                          "attribution": "DEDICATED_MERCHANT",
+                          "balance": "AVAILABLE",
+                          "history": "AVAILABLE",
+                          "withdrawals": "AVAILABLE",
+                          "streams": [
+                            "INVOICES",
+                            "PAYOUTS"
+                          ],
+                          "limitations": [
+                            "PAYOUT_DEBIT_UNKNOWN",
+                            "MANUAL_AND_AUTOMATIC_COVERAGE_UNKNOWN"
+                          ]
+                        },
+                        "status": "AVAILABLE",
+                        "observedAt": "2026-12-27T08:00:00Z",
+                        "retryAfterSeconds": null,
+                        "balances": [
+                          {
+                            "currency": "ETH",
+                            "network": null,
+                            "total": "0",
+                            "withdrawable": null,
+                            "frozen": null,
+                            "pending": null,
+                            "composition": "MERCHANT_ONLY"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "PLATEGA": {
+                    "value": [
+                      {
+                        "source": {
+                          "project": "lis-tm",
+                          "provider": "PLATEGA",
+                          "accountId": "platega-example",
+                          "attribution": "DEDICATED_MERCHANT",
+                          "balance": "AVAILABLE",
+                          "history": "UNVERIFIED",
+                          "withdrawals": "UNVERIFIED",
+                          "streams": [],
+                          "limitations": [
+                            "EXPORT_CONTRACT_UNVERIFIED",
+                            "FROZEN_INCLUSION_UNKNOWN"
+                          ]
+                        },
+                        "status": "AVAILABLE",
+                        "observedAt": "2026-12-27T08:00:00Z",
+                        "retryAfterSeconds": null,
+                        "balances": [
+                          {
+                            "currency": "USDT",
+                            "network": null,
+                            "total": "20",
+                            "withdrawable": null,
+                            "frozen": "1",
+                            "pending": null,
+                            "composition": "FROZEN_INCLUSION_UNKNOWN"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "TELEGRAM": {
+                    "value": [
+                      {
+                        "source": {
+                          "project": "lis-tm",
+                          "provider": "TELEGRAM",
+                          "accountId": "telegram-example",
+                          "attribution": "DEDICATED_BOT",
+                          "balance": "AVAILABLE",
+                          "history": "AVAILABLE",
+                          "withdrawals": "AVAILABLE",
+                          "streams": [
+                            "STARS"
+                          ],
+                          "limitations": [
+                            "OFFSET_FULL_SCAN",
+                            "FRAGMENT_ONLY",
+                            "WITHDRAWABLE_UNKNOWN"
+                          ]
+                        },
+                        "status": "AVAILABLE",
+                        "observedAt": "2026-12-27T08:00:00Z",
+                        "retryAfterSeconds": null,
+                        "balances": [
+                          {
+                            "currency": "XTR",
+                            "network": null,
+                            "total": "2.000000001",
+                            "withdrawable": null,
+                            "frozen": null,
+                            "pending": null,
+                            "composition": "TOTAL_ONLY"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "TRYBIT": {
+                    "value": [
+                      {
+                        "source": {
+                          "project": "lis-tm",
+                          "provider": "TRYBIT",
+                          "accountId": "trybit-example",
+                          "attribution": "DEDICATED_MERCHANT",
+                          "balance": "AVAILABLE",
+                          "history": "AVAILABLE",
+                          "withdrawals": "UNVERIFIED",
+                          "streams": [
+                            "INVOICES"
+                          ],
+                          "limitations": [
+                            "PAYOUT_EXPORT_REQUIRED",
+                            "MANUAL_AND_AUTOMATIC_COVERAGE_UNKNOWN"
+                          ]
+                        },
+                        "status": "AVAILABLE",
+                        "observedAt": "2026-12-27T08:00:00Z",
+                        "retryAfterSeconds": null,
+                        "balances": [
+                          {
+                            "currency": "USDT_TRC20",
+                            "network": "TRON",
+                            "total": "9",
+                            "withdrawable": "7",
+                            "frozen": null,
+                            "pending": null,
+                            "composition": "WITHDRAWABLE_SUBSET"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос или курсор"
+          },
+          "401": {
+            "description": "Недействительный токен"
+          },
+          "403": {
+            "description": "Чужой проект"
+          }
+        }
+      }
+    },
+    "/payment/finance/v2/movements": {
+      "get": {
+        "operationId": "movements",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "lis-tm",
+                "twister-pay"
+              ]
+            },
+            "required": true
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DMPAY",
+                "HELEKET",
+                "PLATEGA",
+                "TELEGRAM",
+                "TRYBIT"
+              ]
+            },
+            "required": true
+          },
+          {
+            "name": "accountId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": true
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": true
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "IN",
+                "OUT",
+                "UNKNOWN"
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CREDIT",
+                "WITHDRAWAL",
+                "REFUND",
+                "WITHDRAWAL_REVERSAL",
+                "DEPOSIT",
+                "PURCHASE",
+                "TRANSFER",
+                "CONVERSION",
+                "ADJUSTMENT",
+                "OTHER"
+              ]
+            },
+            "required": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100
+            },
+            "required": false
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Границы и ограничения источника входят в ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementPage"
+                },
+                "examples": {
+                  "DMPAY": {
+                    "value": {
+                      "source": {
+                        "project": "twister-pay",
+                        "provider": "DMPAY",
+                        "accountId": "dmpay-example",
+                        "attribution": "DEDICATED_OWNER",
+                        "balance": "AVAILABLE",
+                        "history": "AVAILABLE",
+                        "withdrawals": "UNVERIFIED",
+                        "streams": [
+                          "PAYMENTS",
+                          "TRANSACTIONS"
+                        ],
+                        "limitations": [
+                          "OFFSET_FULL_SCAN",
+                          "DEPOSIT_MAY_DUPLICATE_PAYMENT",
+                          "EXTERNAL_PAYOUTS_UNVERIFIED"
+                        ]
+                      },
+                      "status": "AVAILABLE",
+                      "window": {
+                        "from": "2026-12-01",
+                        "to": "2026-12-31",
+                        "limit": 100
+                      },
+                      "timeBasis": "CREATED_AT_UTC_INCLUSIVE",
+                      "coverage": "DEPTH_UNKNOWN",
+                      "stream": "TRANSACTIONS",
+                      "observedAt": "2026-12-27T08:00:00Z",
+                      "items": [
+                        {
+                          "movementId": "movement-example",
+                          "sourceId": "example",
+                          "project": "twister-pay",
+                          "provider": "DMPAY",
+                          "accountId": "dmpay-example",
+                          "attribution": "DEDICATED_OWNER",
+                          "kind": "ADJUSTMENT",
+                          "direction": "OUT",
+                          "status": "SUCCEEDED",
+                          "providerStatus": "completed",
+                          "createdAt": "2026-12-02T08:00:00Z",
+                          "occurredAt": null,
+                          "orderId": null,
+                          "original": {
+                            "amount": "5",
+                            "currency": "USDT"
+                          },
+                          "customer": null,
+                          "expected": null,
+                          "actual": {
+                            "amount": "5",
+                            "currency": "USDT"
+                          },
+                          "recipient": null,
+                          "fees": null,
+                          "conversion": null,
+                          "network": null,
+                          "transactionIds": null,
+                          "limitation": null
+                        }
+                      ],
+                      "hasMore": false,
+                      "nextCursor": null
+                    }
+                  },
+                  "HELEKET": {
+                    "value": {
+                      "source": {
+                        "project": "lis-tm",
+                        "provider": "HELEKET",
+                        "accountId": "heleket-example",
+                        "attribution": "DEDICATED_MERCHANT",
+                        "balance": "AVAILABLE",
+                        "history": "AVAILABLE",
+                        "withdrawals": "AVAILABLE",
+                        "streams": [
+                          "INVOICES",
+                          "PAYOUTS"
+                        ],
+                        "limitations": [
+                          "PAYOUT_DEBIT_UNKNOWN",
+                          "MANUAL_AND_AUTOMATIC_COVERAGE_UNKNOWN"
+                        ]
+                      },
+                      "status": "AVAILABLE",
+                      "window": {
+                        "from": "2026-12-01",
+                        "to": "2026-12-31",
+                        "limit": 100
+                      },
+                      "timeBasis": "CREATED_AT_UTC_INCLUSIVE",
+                      "coverage": "DEPTH_UNKNOWN",
+                      "stream": "PAYOUTS",
+                      "observedAt": "2026-12-27T08:00:00Z",
+                      "items": [
+                        {
+                          "movementId": "movement-example",
+                          "sourceId": "example",
+                          "project": "lis-tm",
+                          "provider": "HELEKET",
+                          "accountId": "heleket-example",
+                          "attribution": "DEDICATED_MERCHANT",
+                          "kind": "WITHDRAWAL",
+                          "direction": "OUT",
+                          "status": "SUCCEEDED",
+                          "providerStatus": "paid",
+                          "createdAt": "2026-12-02T08:00:00Z",
+                          "occurredAt": null,
+                          "orderId": null,
+                          "original": {
+                            "amount": "5",
+                            "currency": "USDT"
+                          },
+                          "customer": null,
+                          "expected": null,
+                          "actual": null,
+                          "recipient": {
+                            "amount": "5",
+                            "currency": "USDT"
+                          },
+                          "fees": null,
+                          "conversion": null,
+                          "network": null,
+                          "transactionIds": null,
+                          "limitation": "TOTAL_DEBIT_UNKNOWN"
+                        }
+                      ],
+                      "hasMore": false,
+                      "nextCursor": null
+                    }
+                  },
+                  "PLATEGA": {
+                    "value": {
+                      "source": {
+                        "project": "lis-tm",
+                        "provider": "PLATEGA",
+                        "accountId": "platega-example",
+                        "attribution": "DEDICATED_MERCHANT",
+                        "balance": "AVAILABLE",
+                        "history": "UNVERIFIED",
+                        "withdrawals": "UNVERIFIED",
+                        "streams": [],
+                        "limitations": [
+                          "EXPORT_CONTRACT_UNVERIFIED",
+                          "FROZEN_INCLUSION_UNKNOWN"
+                        ]
+                      },
+                      "status": "UNVERIFIED",
+                      "window": {
+                        "from": "2026-12-01",
+                        "to": "2026-12-31",
+                        "limit": 100
+                      },
+                      "timeBasis": "CREATED_AT_UTC_INCLUSIVE",
+                      "coverage": "DEPTH_UNKNOWN",
+                      "stream": null,
+                      "observedAt": null,
+                      "items": [],
+                      "hasMore": false,
+                      "nextCursor": null
+                    }
+                  },
+                  "TELEGRAM": {
+                    "value": {
+                      "source": {
+                        "project": "lis-tm",
+                        "provider": "TELEGRAM",
+                        "accountId": "telegram-example",
+                        "attribution": "DEDICATED_BOT",
+                        "balance": "AVAILABLE",
+                        "history": "AVAILABLE",
+                        "withdrawals": "AVAILABLE",
+                        "streams": [
+                          "STARS"
+                        ],
+                        "limitations": [
+                          "OFFSET_FULL_SCAN",
+                          "FRAGMENT_ONLY",
+                          "WITHDRAWABLE_UNKNOWN"
+                        ]
+                      },
+                      "status": "AVAILABLE",
+                      "window": {
+                        "from": "2026-12-01",
+                        "to": "2026-12-31",
+                        "limit": 100
+                      },
+                      "timeBasis": "CREATED_AT_UTC_INCLUSIVE",
+                      "coverage": "DEPTH_UNKNOWN",
+                      "stream": "STARS",
+                      "observedAt": "2026-12-27T08:00:00Z",
+                      "items": [
+                        {
+                          "movementId": "movement-example",
+                          "sourceId": "example",
+                          "project": "lis-tm",
+                          "provider": "TELEGRAM",
+                          "accountId": "telegram-example",
+                          "attribution": "DEDICATED_BOT",
+                          "kind": "WITHDRAWAL",
+                          "direction": "OUT",
+                          "status": "SUCCEEDED",
+                          "providerStatus": "succeeded",
+                          "createdAt": "2026-12-02T08:00:00Z",
+                          "occurredAt": null,
+                          "orderId": null,
+                          "original": {
+                            "amount": "5",
+                            "currency": "XTR"
+                          },
+                          "customer": null,
+                          "expected": null,
+                          "actual": {
+                            "amount": "5",
+                            "currency": "XTR"
+                          },
+                          "recipient": null,
+                          "fees": null,
+                          "conversion": null,
+                          "network": null,
+                          "transactionIds": null,
+                          "limitation": null
+                        }
+                      ],
+                      "hasMore": false,
+                      "nextCursor": null
+                    }
+                  },
+                  "TRYBIT": {
+                    "value": {
+                      "source": {
+                        "project": "lis-tm",
+                        "provider": "TRYBIT",
+                        "accountId": "trybit-example",
+                        "attribution": "DEDICATED_MERCHANT",
+                        "balance": "AVAILABLE",
+                        "history": "AVAILABLE",
+                        "withdrawals": "UNVERIFIED",
+                        "streams": [
+                          "INVOICES"
+                        ],
+                        "limitations": [
+                          "PAYOUT_EXPORT_REQUIRED",
+                          "MANUAL_AND_AUTOMATIC_COVERAGE_UNKNOWN"
+                        ]
+                      },
+                      "status": "AVAILABLE",
+                      "window": {
+                        "from": "2026-12-01",
+                        "to": "2026-12-31",
+                        "limit": 100
+                      },
+                      "timeBasis": "CREATED_AT_UTC_INCLUSIVE",
+                      "coverage": "DEPTH_UNKNOWN",
+                      "stream": "INVOICES",
+                      "observedAt": "2026-12-27T08:00:00Z",
+                      "items": [
+                        {
+                          "movementId": "credit-example",
+                          "sourceId": "example",
+                          "project": "lis-tm",
+                          "provider": "TRYBIT",
+                          "accountId": "trybit-example",
+                          "attribution": "DEDICATED_MERCHANT",
+                          "kind": "CREDIT",
+                          "direction": "IN",
+                          "status": "SUCCEEDED",
+                          "providerStatus": "paid",
+                          "createdAt": "2026-12-02T08:00:00Z",
+                          "occurredAt": null,
+                          "orderId": "example",
+                          "original": {
+                            "amount": "5",
+                            "currency": "USD"
+                          },
+                          "customer": null,
+                          "expected": null,
+                          "actual": {
+                            "amount": "5",
+                            "currency": "USDT"
+                          },
+                          "recipient": null,
+                          "fees": null,
+                          "conversion": null,
+                          "network": null,
+                          "transactionIds": null,
+                          "limitation": null
+                        }
+                      ],
+                      "hasMore": false,
+                      "nextCursor": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос или курсор"
+          },
+          "401": {
+            "description": "Недействительный токен"
+          },
+          "403": {
+            "description": "Чужой проект"
+          },
+          "429": {
+            "description": "Лимит источника",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Источник или подпись курсора недоступны",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "projectBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Availability": {
+        "type": "string",
+        "enum": [
+          "AVAILABLE",
+          "NOT_SUPPORTED",
+          "NOT_CONFIGURED",
+          "TEMPORARILY_UNAVAILABLE",
+          "RESTRICTED",
+          "UNVERIFIED"
+        ]
+      },
+      "Capability": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "enum": [
+              "lis-tm",
+              "twister-pay"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "DMPAY",
+              "HELEKET",
+              "PLATEGA",
+              "TELEGRAM",
+              "TRYBIT"
+            ]
+          },
+          "accountId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attribution": {
+            "type": "string"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/Availability"
+          },
+          "history": {
+            "$ref": "#/components/schemas/Availability"
+          },
+          "withdrawals": {
+            "$ref": "#/components/schemas/Availability"
+          },
+          "streams": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "INVOICES",
+                "PAYOUTS",
+                "PAYMENTS",
+                "TRANSACTIONS",
+                "STARS"
+              ]
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "project",
+          "provider",
+          "accountId",
+          "attribution",
+          "balance",
+          "history",
+          "withdrawals",
+          "streams",
+          "limitations"
+        ],
+        "additionalProperties": false
+      },
+      "WalletBalance": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "network": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "withdrawable": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "frozen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "composition": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "network",
+          "total",
+          "withdrawable",
+          "frozen",
+          "pending",
+          "composition"
+        ],
+        "additionalProperties": false
+      },
+      "BalanceSnapshot": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Capability"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Availability"
+          },
+          "observedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retryAfterSeconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "balances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WalletBalance"
+            }
+          }
+        },
+        "required": [
+          "source",
+          "status",
+          "observedAt",
+          "retryAfterSeconds",
+          "balances"
+        ],
+        "additionalProperties": false
+      },
+      "Money": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "amountUsd": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "valuationSource": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "additionalProperties": false
+      },
+      "Conversion": {
+        "type": "object",
+        "properties": {
+          "fromCurrency": {
+            "type": "string"
+          },
+          "toCurrency": {
+            "type": "string"
+          },
+          "rate": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          }
+        },
+        "required": [
+          "fromCurrency",
+          "toCurrency",
+          "rate"
+        ],
+        "additionalProperties": false
+      },
+      "Movement": {
+        "type": "object",
+        "properties": {
+          "movementId": {
+            "type": "string"
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string",
+            "enum": [
+              "lis-tm",
+              "twister-pay"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "DMPAY",
+              "HELEKET",
+              "PLATEGA",
+              "TELEGRAM",
+              "TRYBIT"
+            ]
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "attribution": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CREDIT",
+              "WITHDRAWAL",
+              "REFUND",
+              "WITHDRAWAL_REVERSAL",
+              "DEPOSIT",
+              "PURCHASE",
+              "TRANSFER",
+              "CONVERSION",
+              "ADJUSTMENT",
+              "OTHER"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "IN",
+              "OUT",
+              "UNKNOWN"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "HELD",
+              "SUCCEEDED",
+              "FAILED",
+              "CANCELLED",
+              "UNKNOWN"
+            ]
+          },
+          "providerStatus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "occurredAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "orderId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "original": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recipient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fees": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Money"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Conversion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "network": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "transactionIds": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limitation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "movementId",
+          "sourceId",
+          "project",
+          "provider",
+          "accountId",
+          "attribution",
+          "kind",
+          "direction",
+          "status",
+          "providerStatus",
+          "createdAt",
+          "occurredAt",
+          "orderId",
+          "original",
+          "customer",
+          "expected",
+          "actual",
+          "recipient",
+          "fees",
+          "conversion",
+          "network",
+          "transactionIds",
+          "limitation"
+        ],
+        "additionalProperties": false
+      },
+      "MovementPage": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Capability"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Availability"
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date"
+              },
+              "to": {
+                "type": "string",
+                "format": "date"
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "default": 100
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "limit"
+            ],
+            "additionalProperties": false
+          },
+          "timeBasis": {
+            "type": "string",
+            "enum": [
+              "CREATED_AT_UTC_INCLUSIVE"
+            ]
+          },
+          "coverage": {
+            "type": "string",
+            "enum": [
+              "DEPTH_UNKNOWN"
+            ]
+          },
+          "stream": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "INVOICES",
+                  "PAYOUTS",
+                  "PAYMENTS",
+                  "TRANSACTIONS",
+                  "STARS"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Movement"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "source",
+          "status",
+          "window",
+          "timeBasis",
+          "coverage",
+          "stream",
+          "observedAt",
+          "items",
+          "hasMore",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

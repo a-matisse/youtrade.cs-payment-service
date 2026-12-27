@@ -20,6 +20,13 @@ import java.util.List;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class DmpayFinanceMapper {
     public static UserPaymentProcedureDto event(String project, String id, DmpayBinding binding, DmpayInvoice invoice) {
+        var finance = details(project, binding, invoice);
+        var status = DmpayBinding.paid(invoice.status()) ? PaymentStatus.COMPLETED : PaymentStatus.CANCELLED;
+        return UserPaymentProcedureDto.builder().project(project).id(id).amount(binding.usd()).type(TopUpType.DMPAY)
+                .status(status).paidAt(finance.occurredAt()).finance(finance).build();
+    }
+
+    public static PaymentFinance details(String project, DmpayBinding binding, DmpayInvoice invoice) {
         boolean paid = DmpayBinding.paid(invoice.status());
         boolean credited = "credited".equals(invoice.status());
         String providerId = binding.id().toString();
@@ -30,7 +37,6 @@ public final class DmpayFinanceMapper {
                 "DMPAY.RUB_USDT_PARITY") : null;
         var rate = binding.quote().rate().toPlainString();
         String movement = credited ? FinanceIdentity.movement(project, TopUpType.DMPAY, account, providerId) : null;
-        var status = paid ? PaymentStatus.COMPLETED : PaymentStatus.CANCELLED;
         var expected = paid && !credited ? net : null;
         var actual = credited ? net : null;
         var kind = credited ? FinanceKind.CREDIT : null;
@@ -38,11 +44,9 @@ public final class DmpayFinanceMapper {
         var paidAt = paid ? invoice.paidAt() : null;
         var conversion = paid ? new FinanceConversion("RUB", "USDT", rate) : null;
         var fees = paid ? fees(binding.fee()) : null;
-        var finance = new PaymentFinance(1, expected, Instant.now().toString(), providerId, account,
+        return new PaymentFinance(1, expected, Instant.now().toString(), providerId, account,
                 "DMPAY:payment:" + providerId, invoice.status(), !"paid".equals(invoice.status()), binding.created(),
                 binding.expires(), paidAt, null, null, customer, actual, fees, conversion, movement, kind, direction);
-        return UserPaymentProcedureDto.builder().project(project).id(id).amount(usd).type(TopUpType.DMPAY)
-                .status(status).paidAt(paidAt).finance(finance).build();
     }
 
     private static List<FinanceMoney> fees(BigDecimal fee) {
