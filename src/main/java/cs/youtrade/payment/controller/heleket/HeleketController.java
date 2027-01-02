@@ -112,7 +112,10 @@ public class HeleketController {
     private boolean isTrustedIp(String ip) {
         // Доверенные IP адреса
         Set<String> trustedIps = Set.of(
-                "91.227.144.71"
+                "91.227.144.71",
+                "31.58.216.51",
+                "104.64.8.57",
+                "136.0.39.183"
         );
 
         return trustedIps.contains(ip);

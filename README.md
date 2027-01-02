@@ -41,7 +41,9 @@ fields is omitted from that project's available methods.
 New Heleket invoices receive the project callback URL. The default API URL is
 `https://api.rootpeek.com/v1`; set `HELEKET_BASE_URL` to override it and
 `HELEKET_CALLBACK_URL` to override the callback base URL.
-The Heleket webhook allowlist permits requests from `91.227.144.71`.
+The Heleket webhook allowlist permits `91.227.144.71`, `31.58.216.51`,
+`104.64.8.57` and `136.0.39.183`. Keep the first address until Heleket
+confirms the January 3, 2027 switch. Apply the same list to any upstream IP filters.
 Both invoice creation and lookup send a JSON POST with `merchant` and `sign`
 headers. The service escapes slashes and signs the same UTF-8 JSON bytes it
 sends. Webhook verification removes the body field `sign` before calculating
